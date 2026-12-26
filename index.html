@@ -211,6 +211,7 @@ s.items.map(function(i){
 return '<div class="slip-item"><div><strong>'+i.match+'</strong>'+(i.league?' <span class="badge">'+i.league+'</span>':'')+'<br><span style="color:var(--accent)">'+i.pick+'</span></div><strong>'+(+i.odds).toFixed(2)+'</strong></div>';
 }).join('')+
 '<div style="display:flex;gap:6px;margin-top:8px">'+
+'<button class="secondary" onclick="shareHistory('+s.id+')">Share WhatsApp</button>'+
 '<button class="danger-btn" onclick="deleteHistory('+s.id+')">Delete</button>'+
 '</div></div>';
 }).join(''):'No saved slips yet.';}
@@ -416,12 +417,14 @@ return pool;}
 function slipHtml(title,picks,index){
 var total=picks.reduce(function(a,p){return a*p.odds},1);
 window['autoSlip'+index]=picks;
+window['autoTitle'+index]=title;
 return '<div class="card"><h3>'+title+'</h3>'+
 picks.map(function(p){
 return '<div class="slip-item"><div><strong>'+p.match+'</strong> <span class="badge">'+p.league+'</span><br><span style="color:var(--accent)">'+p.pick+' ('+p.score.toFixed(0)+'%)</span></div><strong>'+p.odds.toFixed(2)+'</strong></div>';
 }).join('')+
 '<p><b>Estimated Total Odds:</b> '+total.toFixed(2)+'</p>'+
-'<button class="primary" onclick="addAutoSlip('+index+')">Save Slip Hii Kwenye History</button></div>';}
+'<button class="primary" onclick="addAutoSlip('+index+')">Save Slip Hii Kwenye History</button>'+
+'<button class="primary" style="background:#25D366;color:#052e16" onclick="shareAutoSlip('+index+')">Share WhatsApp</button></div>';}
 async function generateAutoSlips(){
 if(!apiKey.value.trim())return alert('Weka API token kwanza kwenye Live API');
 localStorage.setItem('fdToken',apiKey.value.trim());
@@ -479,5 +482,26 @@ odds:p.odds,code:p.code,league:p.league,homeId:p.homeId,awayId:p.awayId,date:p.d
 totalOdds:total.toFixed(2),status:'Pending'});
 localStorage.setItem('huncho_history',JSON.stringify(slipHistory));
 alert(titles[i]+' imehifadhiwa kwenye History.');}
+function shareText(title,date,items,totalOdds){
+var lines=['*'+title+'*','Tarehe: '+date,''];
+items.forEach(function(i,n){
+lines.push((n+1)+'. '+i.match+(i.league?' ['+i.league+']':''));
+lines.push('   '+i.pick+' @ '+(+i.odds).toFixed(2));});
+lines.push('');
+lines.push('*Total Odds: '+totalOdds+'*');
+lines.push('Huncho Match Analyzer');
+window.open('https://wa.me/?text='+encodeURIComponent(lines.join('\n')),'_blank');}
+function shareAutoSlip(index){
+var picks=window['autoSlip'+index]||[];
+if(!picks.length)return;
+var total=picks.reduce(function(a,p){return a*p.odds},1);
+shareText(window['autoTitle'+index]||'Auto Slip',picks[0].date,
+picks.map(function(p){return{match:p.match,league:p.league,
+pick:p.pick+' ('+p.score.toFixed(0)+'%)',odds:p.odds};}),
+total.toFixed(2));}
+function shareHistory(id){
+var s=slipHistory.filter(function(x){return x.id===id})[0];
+if(!s)return;
+shareText(s.title||'Manual Slip',s.date,s.items,s.totalOdds);}
 renderSlip();
 </script></body></html>
