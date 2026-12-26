@@ -52,24 +52,33 @@ td:first-child{text-align:left;color:#cbd5e1}
 <option value="CL|soccer_uefa_champs_league">Champions League</option>
 <option value="BSA|soccer_brazil_campeonato">Brazil Serie A</option>
 </select>
-<button class="green" onclick="loadMatches()">Pakia Mechi za Leo</button>
+
+<input id="matchDate" type="date">
+<button onclick="setDay(0)">Leo</button>
+<button onclick="setDay(1)">Kesho</button>
+<button onclick="setDay(2)">Kesho Kutwa</button>
+<button class="green" onclick="loadMatches()">Pakia Mechi za Siku Hiyo</button>
 
 <div class="card">
 <div class="avatar" id="avatar">
 <div class="head"><div class="eye l"></div><div class="eye r"></div><div class="mouth"></div></div>
 <div class="body"><div class="shirt"></div><div class="arm"></div></div>
 </div>
-<p id="avatarText">Pakia mechi, kisha gusa mechi niichambue deep.</p>
+<p id="avatarText">Chagua siku, pakia mechi, kisha gusa mechi niichambue deep.</p>
 <div id="result"></div>
 </div>
 
-<h3>Mechi</h3>
+<h3 id="dayTitle">Mechi</h3>
 <div id="matches"></div>
 
 <script>
 let lang='sw',allMatches=[],fixtures=[],oddsData=[];
 fdToken.value=localStorage.getItem('fdToken')||'';
 oddsKey.value=localStorage.getItem('oddsKey')||'';
+function localDate(d){let x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');}
+function setDay(n){let d=new Date();d.setDate(d.getDate()+n);matchDate.value=localDate(d);if(allMatches.length)render();}
+setDay(0);
+matchDate.onchange=()=>{if(allMatches.length)render();};
 function setLang(l){lang=l;avatarText.innerText=l=='sw'?'Gusa mechi niichambue deep.':'Tap a match for my deep analysis.';}
 function norm(s){return s.toLowerCase().replace(/fc|cf|afc|sc|the|[^a-z ]/g,'').trim();}
 
@@ -77,14 +86,13 @@ async function loadMatches(){
 let fd=fdToken.value.trim(),ok=oddsKey.value.trim();
 if(!fd||!ok)return alert('Weka token na API key zote mbili');
 localStorage.setItem('fdToken',fd);localStorage.setItem('oddsKey',ok);
-matches.innerHTML='Inapakia mechi na data ya uchambuzi...';
+matches.innerHTML='Inapakia mechi za siku uliyochagua...';
 let [code,sport]=league.value.split('|');
 try{
-let r=await fetch(`https://api.football-data.org/v4/competitions/${code}/matches`,{headers:{'X-Auth-Token':fd}});
+let target=`https://api.football-data.org/v4/competitions/${code}/matches`;
+let r=await fetch('https://corsproxy.io/?url='+encodeURIComponent(target),{headers:{'X-Auth-Token':fd}});
 if(!r.ok)throw new Error('Football-data '+r.status);
 allMatches=(await r.json()).matches||[];
-let now=new Date();
-fixtures=allMatches.filter(m=>new Date(m.utcDate)>=now&&m.status!='FINISHED').slice(0,30);
 try{
 let o=await fetch(`https://api.the-odds-api.com/v4/sports/${sport}/odds/?apiKey=${ok}&regions=eu&markets=h2h,totals&oddsFormat=decimal`);
 oddsData=o.ok?await o.json():[];
@@ -93,10 +101,15 @@ render();
 }catch(e){matches.innerHTML='Imeshindwa kupakia: '+e.message;}
 }
 function render(){
+let selected=matchDate.value;
+fixtures=allMatches.filter(m=>localDate(m.utcDate)==selected&&m.status!='FINISHED')
+.sort((a,b)=>new Date(a.utcDate)-new Date(b.utcDate));
+dayTitle.innerText='Mechi za '+new Date(selected+'T12:00:00').toLocaleDateString(lang=='sw'?'sw-TZ':'en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
 matches.innerHTML=fixtures.map((m,i)=>`
 <button class="match" onclick="analyze(${i})">
 ⚽ ${m.homeTeam.name} vs ${m.awayTeam.name}<br>
-<small>${new Date(m.utcDate).toLocaleString()}</small></button>`).join('')||'Hakuna mechi.';}
+<small>${new Date(m.utcDate).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</small></button>`).join('')
+||'Hakuna mechi za ligi hii siku hii. Chagua siku nyingine au ligi nyingine.';}
 
 function stats(id,venue){
 let games=allMatches.filter(m=>m.status=='FINISHED'&&(m.homeTeam.id==id||m.awayTeam.id==id)&&
@@ -130,8 +143,6 @@ let m=fixtures[i],h=m.homeTeam,a=m.awayTeam;
 let hs=stats(h.id),as=stats(a.id),hHome=stats(h.id,'home'),aAway=stats(a.id,'away');
 let homeXG=Math.max(.2,((hs.gf+hHome.gf)/2+(as.ga+aAway.ga)/2)/2);
 let awayXG=Math.max(.2,((as.gf+aAway.gf)/2+(hs.ga+hHome.ga)/2)/2);
-
-// Poisson probabilities
 let hp=0,dp=0,ap=0,overP=0,bestScore=[1,1],bestProb=0;
 for(let x=0;x<=6;x++)for(let y=0;y<=6;y++){
 let p=pois(x,homeXG)*pois(y,awayXG);
@@ -139,12 +150,9 @@ if(x>y)hp+=p;else if(x==y)dp+=p;else ap+=p;
 if(x+y>2)overP+=p;
 if(p>bestProb){bestProb=p;bestScore=[x,y];}}
 hp*=100;dp*=100;ap*=100;overP*=100;
-
-// Blend with Odds API internally, never displayed
 let op=oddsProb(h.name,a.name);
 if(op){hp=(hp+op.hp)/2;dp=(dp+op.dp)/2;ap=(ap+op.ap)/2;overP=(overP+op.over)/2;}
 
-// Algorithm estimates for shots, corners, cards
 let homeSOT=+(homeXG*2.7+1.2).toFixed(1),awaySOT=+(awayXG*2.7+1).toFixed(1);
 let tempo=(homeSOT+awaySOT)/9;
 let homeCorners=+(3.2+homeXG*1.7+tempo).toFixed(1);
