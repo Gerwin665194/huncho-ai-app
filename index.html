@@ -19,7 +19,7 @@ input,select{width:100%;padding:10px;border-radius:8px;border:1px solid var(--bo
 button.primary{width:100%;padding:12px;background:var(--accent);color:#052e16;border:0;border-radius:8px;font-weight:700;margin-top:12px}
 button.secondary{padding:8px 12px;background:#334155;color:var(--text);border:0;border-radius:6px}
 .stat-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)}
-.badge{background:rgba(34,197,94,.15);color:var(--accent);padding:2px 8px;border-radius:99px;font-weight:700}
+.badge{background:rgba(34,197,94,.15);color:var(--accent);padding:2px 8px;border-radius:99px;font-weight:700;white-space:nowrap}
 .slip-item{display:flex;justify-content:space-between;padding:10px;background:#0f172a;border-radius:8px;margin-bottom:8px;border:1px solid var(--border)}
 .danger-btn{background:transparent;border:1px solid var(--danger);color:var(--danger);padding:4px 8px;border-radius:6px}
 .note{font-size:.78rem;color:var(--muted)}
@@ -100,31 +100,41 @@ button.secondary{padding:8px 12px;background:#334155;color:var(--text);border:0;
 <label>Chagua siku</label>
 <input type="date" id="autoDate">
 <button class="primary" onclick="generateAutoSlips()">Generate Betslips 3</button>
-<p class="note">Inatumia token ya Live API. Inachambua Premier League, La Liga, Serie A, Bundesliga na Ligue 1.</p>
+<p class="note">Safe, Team Goals na Value. Inachambua Premier League, La Liga, Serie A, Bundesliga na Ligue 1.</p>
+<button class="primary" style="background:#0ea5e9;color:#fff" onclick="generateMixedSlip()">Generate Mixed Leagues Slip</button>
+<p class="note">Inachambua ligi 10 na kuchagua pick bora kutoka kila ligi.</p>
 </div>
 <div id="autoResults"></div>
+<div id="mixedResults"></div>
 </div>
 
 <div id="slip" class="section">
 <div class="card">
-<div style="display:flex;justify-content:space-between"><h3>Accumulator Slip</h3><span class="badge" id="totalOddsBadge">Total Odds: 1.00</span></div>
+<div style="display:flex;justify-content:space-between;align-items:center"><h3>Manual Accumulator</h3><span class="badge" id="totalOddsBadge">Total Odds: 1.00</span></div>
 <div id="slipList"></div>
 <div style="display:flex;gap:8px"><button class="primary" onclick="saveSlipToHistory()">Save Slip</button><button class="secondary" onclick="clearSlip()">Clear</button></div>
 </div>
-<div class="card"><h3>Saved Slips & Tracking</h3><div id="historyList"></div></div>
+<div class="card">
+<div style="display:flex;justify-content:space-between;align-items:center">
+<h3>Saved Slips & Tracking</h3>
+<button class="danger-btn" onclick="clearHistory()">Clear All</button>
+</div>
+<button class="primary" onclick="checkHistoryResults(true)">Check Results Automatic</button>
+<div id="historyList" style="margin-top:12px"></div>
+</div>
 </div>
 
 <script>
 var currentSlip=JSON.parse(localStorage.getItem('huncho_slip')||'[]');
 var slipHistory=JSON.parse(localStorage.getItem('huncho_history')||'[]');
-var fixtures=[],leagueMatches=[],extraFactors={hForm:1,aForm:1,hH2H:1,aH2H:1};
+var fixtures=[],leagueMatches=[];
 apiKey.value=localStorage.getItem('fdToken')||'';
 autoDate.value=new Date().toISOString().slice(0,10);
 function switchTab(id,btn){
 document.querySelectorAll('.section').forEach(function(s){s.classList.remove('active')});
 document.querySelectorAll('.tab-btn').forEach(function(b){b.classList.remove('active')});
 document.getElementById(id).classList.add('active');btn.classList.add('active');
-if(id==='slip')renderSlip();}
+if(id==='slip'){renderSlip();if(apiKey.value.trim())checkHistoryResults(false);}}
 function poisson(k,l){var f=1;for(var i=2;i<=k;i++)f*=i;return Math.pow(l,k)*Math.exp(-l)/f;}
 function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
 function sleep(ms){return new Promise(function(r){setTimeout(r,ms)});}
@@ -141,8 +151,8 @@ var hS=+homeScored.value,hC=+homeConceded.value,aS=+awayScored.value,aC=+awayCon
 var lH=+leagueHome.value||1.55,lA=+leagueAway.value||1.25;
 var diff=(+homePPG.value)-(+awayPPG.value);
 var homeQF=clamp(1+diff*0.12,0.8,1.25),awayQF=clamp(1-diff*0.12,0.8,1.25);
-var rawH=(hS/lH)*(aC/lH)*lH*homeQF*extraFactors.hForm*extraFactors.hH2H;
-var rawA=(aS/lA)*(hC/lA)*lA*awayQF*extraFactors.aForm*extraFactors.aH2H;
+var rawH=(hS/lH)*(aC/lH)*lH*homeQF;
+var rawA=(aS/lA)*(hC/lA)*lA*awayQF;
 if(rawH>1.8)rawH=1.8+(rawH-1.8)*0.55;
 if(rawA>1.8)rawA=1.8+(rawA-1.8)*0.55;
 var hl=Math.min(2.6,rawH),al=Math.min(2.6,rawA);
@@ -189,15 +199,71 @@ function clearSlip(){currentSlip=[];localStorage.setItem('huncho_slip','[]');ren
 function saveSlipToHistory(){
 if(!currentSlip.length)return;
 var total=currentSlip.reduce(function(a,i){return a*i.odds},1);
-slipHistory.unshift({id:Date.now(),date:new Date().toLocaleDateString(),items:currentSlip.slice(),totalOdds:total.toFixed(2),status:'Pending'});
+slipHistory.unshift({id:Date.now(),title:'Manual Slip',date:new Date().toLocaleDateString(),items:currentSlip.slice(),totalOdds:total.toFixed(2),status:'Pending'});
 localStorage.setItem('huncho_history',JSON.stringify(slipHistory));clearSlip();}
-function updateHistoryStatus(id,status){
-var t=slipHistory.find(function(s){return s.id===id});
-if(t){t.status=status;localStorage.setItem('huncho_history',JSON.stringify(slipHistory));renderHistory();}}
 function renderHistory(){
 historyList.innerHTML=slipHistory.length?slipHistory.map(function(s){
-return '<div class="slip-item" style="flex-direction:column"><div style="display:flex;justify-content:space-between"><strong>'+s.date+' • Odds: '+s.totalOdds+'</strong><span class="badge">'+s.status+'</span></div><div class="note">'+s.items.map(function(i){return i.match+' ('+i.pick+')'}).join(' | ')+'</div><div style="display:flex;gap:6px;margin-top:8px"><button class="secondary" onclick="updateHistoryStatus('+s.id+',\'Won\')">Mark Won</button><button class="secondary" onclick="updateHistoryStatus('+s.id+',\'Lost\')">Mark Lost</button></div></div>';
+return '<div class="card" style="background:#0f172a;margin-bottom:12px">'+
+'<div style="display:flex;justify-content:space-between;align-items:center">'+
+'<strong>'+(s.title||'Manual Slip')+'</strong><span class="badge">'+s.status+'</span></div>'+
+'<p class="note">'+s.date+' • Total Odds: '+s.totalOdds+'</p>'+
+s.items.map(function(i){
+return '<div class="slip-item"><div><strong>'+i.match+'</strong>'+(i.league?' <span class="badge">'+i.league+'</span>':'')+'<br><span style="color:var(--accent)">'+i.pick+'</span></div><strong>'+(+i.odds).toFixed(2)+'</strong></div>';
+}).join('')+
+'<div style="display:flex;gap:6px;margin-top:8px">'+
+'<button class="danger-btn" onclick="deleteHistory('+s.id+')">Delete</button>'+
+'</div></div>';
 }).join(''):'No saved slips yet.';}
+function deleteHistory(id){
+slipHistory=slipHistory.filter(function(s){return s.id!==id});
+localStorage.setItem('huncho_history',JSON.stringify(slipHistory));renderHistory();}
+function clearHistory(){
+if(!confirm('Una uhakika unataka kufuta Saved Slips zote?'))return;
+slipHistory=[];localStorage.setItem('huncho_history','[]');renderHistory();}
+function pickWon(code,hg,ag){
+if(code==='1X')return hg>=ag;
+if(code==='X2')return ag>=hg;
+if(code==='O15')return hg+ag>1;
+if(code==='H05')return hg>0;
+if(code==='A05')return ag>0;
+if(code==='H15')return hg>1;
+if(code==='A15')return ag>1;
+if(code==='U35')return hg+ag<4;
+if(code==='U25')return hg+ag<3;
+if(code==='HW')return hg>ag;
+if(code==='AW')return ag>hg;
+return null;}
+async function checkHistoryResults(showAlert){
+if(!apiKey.value.trim())return;
+var leagues={};
+slipHistory.forEach(function(s){s.items.forEach(function(i){if(i.league)leagues[i.league]=1;});});
+var codes=Object.keys(leagues);
+if(!codes.length){if(showAlert)alert('Slips hizi hazina taarifa za automatic. Tengeneza mpya.');return;}
+try{
+var results={};
+for(var x=0;x<codes.length;x++){
+var data=await apiFetch('/competitions/'+codes[x]+'/matches');
+(data.matches||[]).forEach(function(m){
+if(m.status==='FINISHED')
+results[codes[x]+'-'+m.homeTeam.id+'-'+m.awayTeam.id+'-'+m.utcDate.slice(0,10)]=
+{hg:m.score.fullTime.home,ag:m.score.fullTime.away};});
+await sleep(800);}
+slipHistory.forEach(function(s){
+var anyLost=false,allFinished=true,hasAuto=false;
+s.items.forEach(function(i){
+if(!i.code)return;
+hasAuto=true;
+var r=results[i.league+'-'+i.homeId+'-'+i.awayId+'-'+i.date];
+if(!r){allFinished=false;return;}
+if(pickWon(i.code,r.hg,r.ag)===false)anyLost=true;});
+if(!hasAuto)return;
+if(anyLost)s.status='Lost';
+else if(allFinished)s.status='Won';
+else s.status='Pending';});
+localStorage.setItem('huncho_history',JSON.stringify(slipHistory));
+renderHistory();
+if(showAlert)alert('Matokeo yameangaliwa.');
+}catch(err){if(showAlert)alert('Error: '+err.message);}}
 async function apiFetch(path){
 var target='https://api.football-data.org/v4'+path;
 var res=await fetch('https://huncho-football.gerwinjudas03.workers.dev/?url='+encodeURIComponent(target),
@@ -298,7 +364,6 @@ try{
 var m=fixtures[i],d=teamData(m,leagueMatches);
 if(!d)return alert('Takwimu hazijapatikana');
 var L=lambdas(d);
-extraFactors={hForm:1,aForm:1,hH2H:1,aH2H:1};
 homeTeam.value=m.homeTeam.name;awayTeam.value=m.awayTeam.name;
 homeScored.value=(L.hFor*L.hFormFactor*L.hH2HFactor).toFixed(2);
 homeConceded.value=L.hAg.toFixed(2);
@@ -319,24 +384,21 @@ function matchMarkets(m,matches){
 var d=teamData(m,matches);if(!d)return null;
 var L=lambdas(d),r=probs(L.hl,L.al);
 return{match:m.homeTeam.name+' vs '+m.awayTeam.name,markets:[
-{name:m.homeTeam.name+' Double Chance 1X',type:'safe',score:(r.hw+r.dr)*100},
-{name:m.awayTeam.name+' Double Chance X2',type:'safe',score:(r.aw+r.dr)*100},
-{name:'Over 1.5 Goals',type:'safe',score:r.o15*100},
-{name:m.homeTeam.name+' Over 0.5 Team Goals',type:'goals',score:(1-poisson(0,L.hl))*100},
-{name:m.awayTeam.name+' Over 0.5 Team Goals',type:'goals',score:(1-poisson(0,L.al))*100},
-{name:m.homeTeam.name+' Over 1.5 Team Goals',type:'goals',score:(1-poisson(0,L.hl)-poisson(1,L.hl))*100},
-{name:m.awayTeam.name+' Over 1.5 Team Goals',type:'goals',score:(1-poisson(0,L.al)-poisson(1,L.al))*100},
-{name:'Under 3.5 Goals',type:'goals',score:r.u35*100},
-{name:'Under 2.5 Goals',type:'goals',score:r.u25*100},
-{name:m.homeTeam.name+' Win',type:'value',score:r.hw*100},
-{name:m.awayTeam.name+' Win',type:'value',score:r.aw*100}]};}
-async function generateAutoSlips(){
-if(!apiKey.value.trim())return alert('Weka API token kwanza kwenye Live API');
-localStorage.setItem('fdToken',apiKey.value.trim());
-autoResults.innerHTML='<div class="card">Inachambua mechi za '+autoDate.value+'...</div>';
-var leagues=['PL','PD','SA','BL1','FL1'],pool=[];
-try{
+{name:m.homeTeam.name+' Double Chance 1X',type:'safe',code:'1X',score:(r.hw+r.dr)*100},
+{name:m.awayTeam.name+' Double Chance X2',type:'safe',code:'X2',score:(r.aw+r.dr)*100},
+{name:'Over 1.5 Goals',type:'safe',code:'O15',score:r.o15*100},
+{name:m.homeTeam.name+' Over 0.5 Team Goals',type:'goals',code:'H05',score:(1-poisson(0,L.hl))*100},
+{name:m.awayTeam.name+' Over 0.5 Team Goals',type:'goals',code:'A05',score:(1-poisson(0,L.al))*100},
+{name:m.homeTeam.name+' Over 1.5 Team Goals',type:'goals',code:'H15',score:(1-poisson(0,L.hl)-poisson(1,L.hl))*100},
+{name:m.awayTeam.name+' Over 1.5 Team Goals',type:'goals',code:'A15',score:(1-poisson(0,L.al)-poisson(1,L.al))*100},
+{name:'Under 3.5 Goals',type:'goals',code:'U35',score:r.u35*100},
+{name:'Under 2.5 Goals',type:'goals',code:'U25',score:r.u25*100},
+{name:m.homeTeam.name+' Win',type:'value',code:'HW',score:r.hw*100},
+{name:m.awayTeam.name+' Win',type:'value',code:'AW',score:r.aw*100}]};}
+async function collectPool(leagues,minScore){
+var pool=[];
 for(var x=0;x<leagues.length;x++){
+try{
 var data=await apiFetch('/competitions/'+leagues[x]+'/matches');
 var matches=data.matches||[];
 matches.filter(function(m){
@@ -344,9 +406,28 @@ return m.utcDate.slice(0,10)===autoDate.value&&m.status!=='FINISHED';
 }).forEach(function(m){
 var r=matchMarkets(m,matches);
 if(r)r.markets.forEach(function(mk){
-if(mk.score>=62&&mk.score<=88)
-pool.push({match:r.match,pick:mk.name,type:mk.type,score:mk.score,odds:+(100/mk.score).toFixed(2)});});});
-await sleep(800);}
+if(mk.score>=minScore&&mk.score<=88)
+pool.push({match:r.match,pick:mk.name,type:mk.type,code:mk.code,league:leagues[x],
+homeId:m.homeTeam.id,awayId:m.awayTeam.id,date:autoDate.value,
+score:mk.score,odds:+(100/mk.score).toFixed(2)});});});
+}catch(e){}
+await sleep(700);}
+return pool;}
+function slipHtml(title,picks,index){
+var total=picks.reduce(function(a,p){return a*p.odds},1);
+window['autoSlip'+index]=picks;
+return '<div class="card"><h3>'+title+'</h3>'+
+picks.map(function(p){
+return '<div class="slip-item"><div><strong>'+p.match+'</strong> <span class="badge">'+p.league+'</span><br><span style="color:var(--accent)">'+p.pick+' ('+p.score.toFixed(0)+'%)</span></div><strong>'+p.odds.toFixed(2)+'</strong></div>';
+}).join('')+
+'<p><b>Estimated Total Odds:</b> '+total.toFixed(2)+'</p>'+
+'<button class="primary" onclick="addAutoSlip('+index+')">Save Slip Hii Kwenye History</button></div>';}
+async function generateAutoSlips(){
+if(!apiKey.value.trim())return alert('Weka API token kwanza kwenye Live API');
+localStorage.setItem('fdToken',apiKey.value.trim());
+autoResults.innerHTML='<div class="card">Inachambua mechi za '+autoDate.value+'...</div>';
+try{
+var pool=await collectPool(['PL','PD','SA','BL1','FL1'],62);
 if(!pool.length){autoResults.innerHTML='<div class="card">Hakuna mechi zenye market salama siku hii. Jaribu siku nyingine.</div>';return;}
 var slips=[{title:'Slip 1: Safe',type:'safe'},{title:'Slip 2: Team Goals',type:'goals'},{title:'Slip 3: Value',type:'value'}];
 autoResults.innerHTML=slips.map(function(slip,si){
@@ -354,19 +435,41 @@ var used={},picks=pool.filter(function(p){return p.type===slip.type})
 .sort(function(a,b){return b.score-a.score})
 .filter(function(p){if(used[p.match])return false;used[p.match]=1;return true;}).slice(0,4);
 if(!picks.length)return '<div class="card"><h3>'+slip.title+'</h3>Hakuna pick za kutosha.</div>';
-var total=picks.reduce(function(a,p){return a*p.odds},1);
-window['autoSlip'+si]=picks;
-return '<div class="card"><h3>'+slip.title+'</h3>'+
-picks.map(function(p){return '<div class="slip-item"><div><strong>'+p.match+'</strong><br><span style="color:var(--accent)">'+p.pick+' ('+p.score.toFixed(0)+'%)</span></div><strong>'+p.odds.toFixed(2)+'</strong></div>';}).join('')+
-'<p><b>Estimated Total Odds:</b> '+total.toFixed(2)+'</p>'+
-'<button class="primary" onclick="addAutoSlip('+si+')">Weka Slip Hii Kwenye Accumulator</button></div>';
+return slipHtml(slip.title,picks,si);
 }).join('');
 }catch(err){
 autoResults.innerHTML='<div class="card"><p style="color:var(--danger)">Error: '+err.message+'</p></div>';}}
+async function generateMixedSlip(){
+if(!apiKey.value.trim())return alert('Weka API token kwanza kwenye Live API');
+localStorage.setItem('fdToken',apiKey.value.trim());
+mixedResults.innerHTML='<div class="card">Inachambua ligi 10 za '+autoDate.value+'...</div>';
+try{
+var pool=await collectPool(['PL','ELC','PD','SA','BL1','FL1','DED','PPL','CL','BSA'],65);
+if(!pool.length){mixedResults.innerHTML='<div class="card">Hakuna mechi zenye market salama siku hii.</div>';return;}
+pool.sort(function(a,b){return b.score-a.score});
+var usedMatch={},usedLeague={},picks=[];
+pool.forEach(function(p){
+if(picks.length>=5)return;
+if(usedMatch[p.match]||usedLeague[p.league])return;
+usedMatch[p.match]=1;usedLeague[p.league]=1;picks.push(p);});
+if(picks.length<5){
+pool.forEach(function(p){
+if(picks.length>=5||usedMatch[p.match])return;
+usedMatch[p.match]=1;picks.push(p);});}
+mixedResults.innerHTML=slipHtml('Mixed Leagues Slip',picks,3);
+}catch(err){
+mixedResults.innerHTML='<div class="card"><p style="color:var(--danger)">Error: '+err.message+'</p></div>';}}
 function addAutoSlip(i){
-(window['autoSlip'+i]||[]).forEach(function(p){
-currentSlip.push({match:p.match,pick:p.pick+' ('+p.score.toFixed(0)+'%)',odds:p.odds});});
-localStorage.setItem('huncho_slip',JSON.stringify(currentSlip));
-alert('Slip imeongezwa. Nenda Slip & History kuiona.');}
+var titles=['Slip 1: Safe','Slip 2: Team Goals','Slip 3: Value','Mixed Leagues Slip'];
+var picks=window['autoSlip'+i]||[];
+if(!picks.length)return;
+var total=picks.reduce(function(a,p){return a*p.odds},1);
+slipHistory.unshift({
+id:Date.now(),title:titles[i],date:picks[0].date,
+items:picks.map(function(p){return{match:p.match,pick:p.pick+' ('+p.score.toFixed(0)+'%)',
+odds:p.odds,code:p.code,league:p.league,homeId:p.homeId,awayId:p.awayId,date:p.date};}),
+totalOdds:total.toFixed(2),status:'Pending'});
+localStorage.setItem('huncho_history',JSON.stringify(slipHistory));
+alert(titles[i]+' imehifadhiwa kwenye History.');}
 renderSlip();
 </script></body></html>
