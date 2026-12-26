@@ -60,6 +60,7 @@ button.secondary{padding:8px 12px;background:#334155;color:var(--text);border:0;
 </div>
 <div class="card" id="resultsCard" style="display:none">
 <h3>Calculated Probabilities</h3>
+<div id="extraInfo"></div>
 <div class="stat-row"><span>Expected Goals (xG)</span><strong id="xgOutput">-</strong></div>
 <div class="stat-row"><span>1X2 Home / Draw / Away</span><span class="badge" id="ox2Output">-</span></div>
 <div class="stat-row"><span>Double Chance 1X / X2</span><span class="badge" id="dcOutput">-</span></div>
@@ -89,7 +90,7 @@ button.secondary{padding:8px 12px;background:#334155;color:var(--text);border:0;
 </select></div>
 <div style="display:flex;align-items:flex-end"><button class="primary" style="margin-top:0" onclick="fetchMatches()">Load Matches</button></div>
 </div>
-<p class="note">Ukibonyeza Analyze kwenye mechi, takwimu zinajazwa automatically.</p>
+<p class="note">Gusa mechi yoyote kuichambua, takwimu zitajazwa automatically.</p>
 </div>
 <div id="apiMatches"></div>
 </div>
@@ -116,7 +117,7 @@ button.secondary{padding:8px 12px;background:#334155;color:var(--text);border:0;
 <script>
 var currentSlip=JSON.parse(localStorage.getItem('huncho_slip')||'[]');
 var slipHistory=JSON.parse(localStorage.getItem('huncho_history')||'[]');
-var standings=null,fixtures=[];
+var fixtures=[],leagueMatches=[],extraFactors={hForm:1,aForm:1,hH2H:1,aH2H:1};
 apiKey.value=localStorage.getItem('fdToken')||'';
 autoDate.value=new Date().toISOString().slice(0,10);
 function switchTab(id,btn){
@@ -140,8 +141,8 @@ var hS=+homeScored.value,hC=+homeConceded.value,aS=+awayScored.value,aC=+awayCon
 var lH=+leagueHome.value||1.55,lA=+leagueAway.value||1.25;
 var diff=(+homePPG.value)-(+awayPPG.value);
 var homeQF=clamp(1+diff*0.12,0.8,1.25),awayQF=clamp(1-diff*0.12,0.8,1.25);
-var rawH=(hS/lH)*(aC/lH)*lH*homeQF;
-var rawA=(aS/lA)*(hC/lA)*lA*awayQF;
+var rawH=(hS/lH)*(aC/lH)*lH*homeQF*extraFactors.hForm*extraFactors.hH2H;
+var rawA=(aS/lA)*(hC/lA)*lA*awayQF*extraFactors.aForm*extraFactors.aH2H;
 if(rawH>1.8)rawH=1.8+(rawH-1.8)*0.55;
 if(rawA>1.8)rawA=1.8+(rawA-1.8)*0.55;
 var hl=Math.min(2.6,rawH),al=Math.min(2.6,rawA);
@@ -203,57 +204,119 @@ var res=await fetch('https://huncho-football.gerwinjudas03.workers.dev/?url='+en
 {headers:{'X-Auth-Token':apiKey.value.trim()}});
 if(!res.ok)throw new Error('HTTP '+res.status);
 return res.json();}
+function teamStats(matches,teamId,venue){
+var gf=0,ga=0,pts=0,n=0;
+matches.forEach(function(m){
+if(m.status!=='FINISHED')return;
+var isHome=m.homeTeam.id===teamId,isAway=m.awayTeam.id===teamId;
+if(!isHome&&!isAway)return;
+if(venue==='home'&&!isHome)return;
+if(venue==='away'&&!isAway)return;
+var f=isHome?m.score.fullTime.home:m.score.fullTime.away;
+var a=isHome?m.score.fullTime.away:m.score.fullTime.home;
+if(f===null||a===null)return;
+gf+=f;ga+=a;n++;pts+=f>a?3:f===a?1:0;});
+return{playedGames:n,goalsFor:gf,goalsAgainst:ga,points:pts};}
+function formStats(matches,teamId){
+var games=matches.filter(function(m){
+return m.status==='FINISHED'&&(m.homeTeam.id===teamId||m.awayTeam.id===teamId);
+}).sort(function(a,b){return new Date(b.utcDate)-new Date(a.utcDate)}).slice(0,10);
+var pts=0,gf=0,ga=0,form=[];
+games.forEach(function(m){
+var isHome=m.homeTeam.id===teamId;
+var f=isHome?m.score.fullTime.home:m.score.fullTime.away;
+var a=isHome?m.score.fullTime.away:m.score.fullTime.home;
+gf+=f;ga+=a;pts+=f>a?3:f===a?1:0;
+form.push(f>a?'W':f===a?'D':'L');});
+return{games:games.length,ppg:games.length?pts/games.length:0,
+gf:games.length?gf/games.length:0,ga:games.length?ga/games.length:0,
+form:form.reverse().join(' ')};}
+function h2hStats(matches,homeId,awayId){
+var games=matches.filter(function(m){
+return m.status==='FINISHED'&&
+((m.homeTeam.id===homeId&&m.awayTeam.id===awayId)||
+(m.homeTeam.id===awayId&&m.awayTeam.id===homeId));
+}).sort(function(a,b){return new Date(b.utcDate)-new Date(a.utcDate)}).slice(0,6);
+var hGoals=0,aGoals=0,hWins=0,aWins=0,draws=0;
+games.forEach(function(m){
+var hg=m.homeTeam.id===homeId?m.score.fullTime.home:m.score.fullTime.away;
+var ag=m.homeTeam.id===homeId?m.score.fullTime.away:m.score.fullTime.home;
+hGoals+=hg;aGoals+=ag;
+if(hg>ag)hWins++;else if(hg<ag)aWins++;else draws++;});
+return{games:games.length,hGoals:games.length?hGoals/games.length:0,
+aGoals:games.length?aGoals/games.length:0,hWins:hWins,aWins:aWins,draws:draws};}
+function teamData(m,matches){
+var finished=matches.filter(function(x){return x.status==='FINISHED'&&x.score.fullTime.home!==null});
+if(!finished.length)return null;
+var hg=0,ag=0;
+finished.forEach(function(x){hg+=x.score.fullTime.home;ag+=x.score.fullTime.away;});
+return{
+hTot:teamStats(matches,m.homeTeam.id,null),
+aTot:teamStats(matches,m.awayTeam.id,null),
+hRec:teamStats(matches,m.homeTeam.id,'home'),
+aRec:teamStats(matches,m.awayTeam.id,'away'),
+hForm:formStats(matches,m.homeTeam.id),
+aForm:formStats(matches,m.awayTeam.id),
+h2h:h2hStats(matches,m.homeTeam.id,m.awayTeam.id),
+lH:hg/finished.length,lA:ag/finished.length};}
+function lambdas(d){
+var hSeasonPPG=d.hTot.points/(d.hTot.playedGames||1);
+var aSeasonPPG=d.aTot.points/(d.aTot.playedGames||1);
+var diff=hSeasonPPG-aSeasonPPG;
+var homeQF=clamp(1+diff*0.12,0.8,1.25),awayQF=clamp(1-diff*0.12,0.8,1.25);
+var hFormFactor=clamp(1+(d.hForm.ppg-hSeasonPPG)*0.08,0.90,1.10);
+var aFormFactor=clamp(1+(d.aForm.ppg-aSeasonPPG)*0.08,0.90,1.10);
+var hH2HFactor=1,aH2HFactor=1;
+if(d.h2h.games>=3){
+hH2HFactor=clamp(1+(d.h2h.hGoals-d.h2h.aGoals)*0.03,0.95,1.05);
+aH2HFactor=clamp(1+(d.h2h.aGoals-d.h2h.hGoals)*0.03,0.95,1.05);}
+var hFor=d.hRec.playedGames?d.hRec.goalsFor/d.hRec.playedGames:d.hTot.goalsFor/(d.hTot.playedGames||1);
+var hAg=d.hRec.playedGames?d.hRec.goalsAgainst/d.hRec.playedGames:d.hTot.goalsAgainst/(d.hTot.playedGames||1);
+var aFor=d.aRec.playedGames?d.aRec.goalsFor/d.aRec.playedGames:d.aTot.goalsFor/(d.aTot.playedGames||1);
+var aAg=d.aRec.playedGames?d.aRec.goalsAgainst/d.aRec.playedGames:d.aTot.goalsAgainst/(d.aTot.playedGames||1);
+var rawH=(hFor/d.lH)*(aAg/d.lH)*d.lH*homeQF*hFormFactor*hH2HFactor;
+var rawA=(aFor/d.lA)*(hAg/d.lA)*d.lA*awayQF*aFormFactor*aH2HFactor;
+if(rawH>1.8)rawH=1.8+(rawH-1.8)*0.55;
+if(rawA>1.8)rawA=1.8+(rawA-1.8)*0.55;
+return{hl:Math.min(2.6,rawH),al:Math.min(2.6,rawA),hFor:hFor,hAg:hAg,aFor:aFor,aAg:aAg,
+hFormFactor:hFormFactor,aFormFactor:aFormFactor,hH2HFactor:hH2HFactor,aH2HFactor:aH2HFactor};}
 async function fetchMatches(){
 if(!apiKey.value.trim())return alert('Weka API token kwanza');
 localStorage.setItem('fdToken',apiKey.value.trim());
 apiMatches.innerHTML='Loading matches...';
 try{
-var data=await Promise.all([
-apiFetch('/competitions/'+leagueCode.value+'/standings'),
-apiFetch('/competitions/'+leagueCode.value+'/matches')]);
-standings=data[0].standings;
-fixtures=data[1].matches.filter(function(m){return ['SCHEDULED','TIMED','IN_PLAY','PAUSED'].indexOf(m.status)>=0}).slice(0,20);
+var data=await apiFetch('/competitions/'+leagueCode.value+'/matches');
+leagueMatches=data.matches||[];
+fixtures=leagueMatches.filter(function(m){return ['SCHEDULED','TIMED','IN_PLAY','PAUSED'].indexOf(m.status)>=0}).slice(0,20);
 apiMatches.innerHTML=fixtures.length?fixtures.map(function(m,i){
-return '<div class="card" style="padding:12px"><div style="display:flex;justify-content:space-between;align-items:center"><div><strong>'+m.homeTeam.name+'</strong> vs <strong>'+m.awayTeam.name+'</strong><br><span class="note">'+new Date(m.utcDate).toLocaleString()+'</span></div><button class="secondary" onclick="loadIntoAnalyzer('+i+')">Analyze</button></div></div>';
+return '<div class="card" style="padding:12px;cursor:pointer" onclick="loadIntoAnalyzer('+i+')"><div style="display:flex;justify-content:space-between;align-items:center"><div><strong>'+m.homeTeam.name+'</strong> vs <strong>'+m.awayTeam.name+'</strong><br><span class="note">'+new Date(m.utcDate).toLocaleString()+'</span></div><button type="button" class="secondary">Analyze</button></div></div>';
 }).join(''):'No upcoming matches found.';
 }catch(err){
 apiMatches.innerHTML='<div class="card"><p style="color:var(--danger);margin:0">Error: '+err.message+'</p></div>';}}
-function teamData(m,standings){
-var total=standings.find(function(s){return s.type==='TOTAL'}).table;
-var homeT=standings.find(function(s){return s.type==='HOME'}).table;
-var awayT=standings.find(function(s){return s.type==='AWAY'}).table;
-var hg=0,hp=0,ag=0,ap=0;
-homeT.forEach(function(t){hg+=t.goalsFor;hp+=t.playedGames});
-awayT.forEach(function(t){ag+=t.goalsFor;ap+=t.playedGames});
-var hTot=total.find(function(t){return t.team.id===m.homeTeam.id});
-var aTot=total.find(function(t){return t.team.id===m.awayTeam.id});
-var hRec=homeT.find(function(t){return t.team.id===m.homeTeam.id});
-var aRec=awayT.find(function(t){return t.team.id===m.awayTeam.id});
-if(!hTot||!aTot||!hRec||!aRec)return null;
-return{hTot:hTot,aTot:aTot,hRec:hRec,aRec:aRec,lH:hp?hg/hp:1.55,lA:ap?ag/ap:1.25};}
-function lambdas(d){
-var diff=d.hTot.points/(d.hTot.playedGames||1)-d.aTot.points/(d.aTot.playedGames||1);
-var homeQF=clamp(1+diff*0.12,0.8,1.25),awayQF=clamp(1-diff*0.12,0.8,1.25);
-var rawH=((d.hRec.goalsFor/(d.hRec.playedGames||1))/d.lH)*((d.aRec.goalsAgainst/(d.aRec.playedGames||1))/d.lH)*d.lH*homeQF;
-var rawA=((d.aRec.goalsFor/(d.aRec.playedGames||1))/d.lA)*((d.hRec.goalsAgainst/(d.hRec.playedGames||1))/d.lA)*d.lA*awayQF;
-if(rawH>1.8)rawH=1.8+(rawH-1.8)*0.55;
-if(rawA>1.8)rawA=1.8+(rawA-1.8)*0.55;
-return{hl:Math.min(2.6,rawH),al:Math.min(2.6,rawA)};}
 function loadIntoAnalyzer(i){
-var m=fixtures[i],d=teamData(m,standings);
+try{
+var m=fixtures[i],d=teamData(m,leagueMatches);
 if(!d)return alert('Takwimu hazijapatikana');
+var L=lambdas(d);
+extraFactors={hForm:1,aForm:1,hH2H:1,aH2H:1};
 homeTeam.value=m.homeTeam.name;awayTeam.value=m.awayTeam.name;
-homeScored.value=(d.hRec.goalsFor/(d.hRec.playedGames||1)).toFixed(2);
-homeConceded.value=(d.hRec.goalsAgainst/(d.hRec.playedGames||1)).toFixed(2);
-awayScored.value=(d.aRec.goalsFor/(d.aRec.playedGames||1)).toFixed(2);
-awayConceded.value=(d.aRec.goalsAgainst/(d.aRec.playedGames||1)).toFixed(2);
+homeScored.value=(L.hFor*L.hFormFactor*L.hH2HFactor).toFixed(2);
+homeConceded.value=L.hAg.toFixed(2);
+awayScored.value=(L.aFor*L.aFormFactor*L.aH2HFactor).toFixed(2);
+awayConceded.value=L.aAg.toFixed(2);
 leagueHome.value=d.lH.toFixed(2);leagueAway.value=d.lA.toFixed(2);
 homePPG.value=(d.hTot.points/(d.hTot.playedGames||1)).toFixed(2);
 awayPPG.value=(d.aTot.points/(d.aTot.playedGames||1)).toFixed(2);
+extraInfo.innerHTML=
+'<div class="stat-row"><span>Form '+m.homeTeam.name+'</span><strong>'+d.hForm.form+'</strong></div>'+
+'<div class="stat-row"><span>Form '+m.awayTeam.name+'</span><strong>'+d.aForm.form+'</strong></div>'+
+'<div class="stat-row"><span>Form PPG</span><span class="badge">'+d.hForm.ppg.toFixed(2)+' / '+d.aForm.ppg.toFixed(2)+'</span></div>'+
+'<div class="stat-row"><span>H2H ('+d.h2h.games+' mechi)</span><span class="badge">W '+d.h2h.hWins+' - D '+d.h2h.draws+' - L '+d.h2h.aWins+'</span></div>';
 switchTab('analyzer',document.querySelectorAll('.tab-btn')[0]);
-calculatePoisson();}
-function matchMarkets(m,standings){
-var d=teamData(m,standings);if(!d)return null;
+calculatePoisson();
+}catch(err){alert('Error: '+err.message);}}
+function matchMarkets(m,matches){
+var d=teamData(m,matches);if(!d)return null;
 var L=lambdas(d),r=probs(L.hl,L.al);
 return{match:m.homeTeam.name+' vs '+m.awayTeam.name,markets:[
 {name:m.homeTeam.name+' Double Chance 1X',type:'safe',score:(r.hw+r.dr)*100},
@@ -274,17 +337,16 @@ autoResults.innerHTML='<div class="card">Inachambua mechi za '+autoDate.value+'.
 var leagues=['PL','PD','SA','BL1','FL1'],pool=[];
 try{
 for(var x=0;x<leagues.length;x++){
-var data=await Promise.all([
-apiFetch('/competitions/'+leagues[x]+'/standings'),
-apiFetch('/competitions/'+leagues[x]+'/matches')]);
-data[1].matches.filter(function(m){
+var data=await apiFetch('/competitions/'+leagues[x]+'/matches');
+var matches=data.matches||[];
+matches.filter(function(m){
 return m.utcDate.slice(0,10)===autoDate.value&&m.status!=='FINISHED';
 }).forEach(function(m){
-var r=matchMarkets(m,data[0].standings);
+var r=matchMarkets(m,matches);
 if(r)r.markets.forEach(function(mk){
 if(mk.score>=62&&mk.score<=88)
 pool.push({match:r.match,pick:mk.name,type:mk.type,score:mk.score,odds:+(100/mk.score).toFixed(2)});});});
-await sleep(1200);}
+await sleep(800);}
 if(!pool.length){autoResults.innerHTML='<div class="card">Hakuna mechi zenye market salama siku hii. Jaribu siku nyingine.</div>';return;}
 var slips=[{title:'Slip 1: Safe',type:'safe'},{title:'Slip 2: Team Goals',type:'goals'},{title:'Slip 3: Value',type:'value'}];
 autoResults.innerHTML=slips.map(function(slip,si){
