@@ -10,29 +10,17 @@ input,select{width:100%;box-sizing:border-box}
 .match{display:block;width:100%;text-align:left;background:#121c30;margin:8px 0}
 .match small{color:#94a3b8}
 .card{background:#121c30;padding:20px;border-radius:16px;margin-top:16px;text-align:center}
-.avatar{width:190px;margin:auto;position:relative}
-.hair{width:150px;height:190px;background:#160b06;border-radius:80px 80px 45px 45px;margin:auto;position:relative}
-.head{width:105px;height:118px;background:#a0662c;border-radius:50%;margin:auto;position:relative;top:18px;z-index:2}
-.talking .hair{animation:bob .45s infinite alternate}
-@keyframes bob{from{transform:rotate(-2deg)}to{transform:rotate(2deg) translateY(4px)}}
-.eye{width:13px;height:15px;background:#111;border-radius:50%;position:absolute;top:48px;animation:blink 3s infinite}
-.eye:before{content:'';position:absolute;top:-7px;left:-2px;width:17px;height:8px;border-top:4px solid #111;border-radius:50%}
-.eye.l{left:27px}.eye.r{right:27px}
-@keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
-.brow{width:22px;height:5px;background:#160b06;border-radius:10px;position:absolute;top:36px}
-.brow.l{left:23px;transform:rotate(-8deg)}.brow.r{right:23px;transform:rotate(8deg)}
-.cheek{width:22px;height:13px;background:#e88ca0;opacity:.55;border-radius:50%;position:absolute;top:72px}
-.cheek.l{left:12px}.cheek.r{right:12px}
-.mouth{width:38px;height:16px;background:#c2183f;border-radius:0 0 40px 40px;position:absolute;left:34px;bottom:20px}
-.talking .mouth{animation:talk .18s infinite alternate}
-@keyframes talk{from{height:7px}to{height:24px}}
-.earring{width:11px;height:11px;background:gold;border-radius:50%;position:absolute;top:82px;z-index:3}
-.earring.l{left:14px}.earring.r{right:14px}
-.body{width:150px;height:105px;background:linear-gradient(#e11d63,#7e1038);clip-path:polygon(32% 0,68% 0,100% 100%,0 100%);margin:-28px auto 0;position:relative}
-.necklace{width:52px;height:30px;border:5px solid gold;border-top:0;border-radius:0 0 50px 50px;margin:auto}
-.arm{width:22px;height:92px;background:#a0662c;border-radius:20px;position:absolute;top:12px;right:2px;transform-origin:top;transform:rotate(-18deg)}
-.talking .arm{animation:wave .6s infinite alternate}
-@keyframes wave{from{transform:rotate(-8deg)}to{transform:rotate(-42deg)}}
+.avatar{width:210px;margin:auto;position:relative}
+.avatar img{width:210px;height:260px;object-fit:cover;object-position:top;border-radius:24px;border:3px solid #334155;display:block;transition:.3s}
+.talking img{border-color:#22c55e;box-shadow:0 0 35px #22c55e88;animation:talkBob .45s infinite alternate}
+@keyframes talkBob{from{transform:scale(1) rotate(-1deg)}to{transform:scale(1.03) rotate(1deg) translateY(4px)}}
+.bars{display:flex;gap:5px;justify-content:center;align-items:flex-end;height:28px;margin-top:10px;opacity:0}
+.talking .bars{opacity:1}
+.bars span{width:7px;background:#22c55e;border-radius:10px;animation:eq .5s infinite alternate}
+.bars span:nth-child(1){height:10px}.bars span:nth-child(2){height:24px;animation-delay:.1s}
+.bars span:nth-child(3){height:16px;animation-delay:.2s}.bars span:nth-child(4){height:26px;animation-delay:.3s}
+.bars span:nth-child(5){height:12px;animation-delay:.4s}
+@keyframes eq{from{transform:scaleY(.35)}to{transform:scaleY(1)}}
 #result{background:#0b1220;padding:16px;border-radius:12px;margin-top:15px;text-align:left}
 table{width:100%;border-collapse:collapse;margin:12px 0}
 td,th{padding:9px;border-bottom:1px solid #26334d;text-align:center}
@@ -69,17 +57,10 @@ td:first-child{text-align:left;color:#cbd5e1}
 
 <div class="card">
 <div class="avatar" id="avatar">
-<div class="hair">
-<div class="head">
-<div class="brow l"></div><div class="brow r"></div>
-<div class="eye l"></div><div class="eye r"></div>
-<div class="cheek l"></div><div class="cheek r"></div>
-<div class="mouth"></div>
+<img src="avatar.jpg" alt="Huncho">
+<div class="bars"><span></span><span></span><span></span><span></span><span></span></div>
 </div>
-<div class="earring l"></div><div class="earring r"></div>
-</div>
-<div class="body"><div class="necklace"></div><div class="arm"></div></div>
-</div>
+<h3>Huncho</h3>
 <p id="avatarText">Chagua siku, pakia mechi, kisha gusa mechi niichambue deep.</p>
 <div id="result"></div>
 </div>
@@ -97,6 +78,7 @@ setDay(0);
 matchDate.onchange=()=>{if(allMatches.length)render();};
 function setLang(l){lang=l;avatarText.innerText=l=='sw'?'Gusa mechi niichambue deep.':'Tap a match for my deep analysis.';}
 function norm(s){return s.toLowerCase().replace(/fc|cf|afc|sc|the|[^a-z ]/g,'').trim();}
+function clamp(v,min,max){return Math.max(min,Math.min(max,v));}
 
 async function loadMatches(){
 let fd=fdToken.value.trim(),ok=oddsKey.value.trim();
@@ -127,10 +109,11 @@ matches.innerHTML=fixtures.map((m,i)=>`
 <small>${new Date(m.utcDate).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</small></button>`).join('')
 ||'Hakuna mechi za ligi hii siku hii. Chagua siku nyingine au ligi nyingine.';}
 
-function stats(id,venue){
+function stats(id,venue,limit){
 let games=allMatches.filter(m=>m.status=='FINISHED'&&(m.homeTeam.id==id||m.awayTeam.id==id)&&
 (!venue||(venue=='home'&&m.homeTeam.id==id)||(venue=='away'&&m.awayTeam.id==id)))
-.sort((a,b)=>new Date(b.utcDate)-new Date(a.utcDate)).slice(0,10);
+.sort((a,b)=>new Date(b.utcDate)-new Date(a.utcDate));
+if(limit)games=games.slice(0,limit);
 let gf=0,ga=0,w=0,d=0,l=0,cs=0,fts=0,over=0,form=[];
 games.forEach(m=>{let home=m.homeTeam.id==id;
 let f=home?m.score.fullTime.home:m.score.fullTime.away;
@@ -138,10 +121,38 @@ let a=home?m.score.fullTime.away:m.score.fullTime.home;
 gf+=f;ga+=a;if(f>a){w++;form.push('W')}else if(f==a){d++;form.push('D')}else{l++;form.push('L')}
 if(a==0)cs++;if(f==0)fts++;if(f+a>2)over++;});
 let n=games.length||1;
-return{form:form.reverse().join(' ')||'-',gf:gf/n,ga:ga/n,ppg:(w*3+d)/n,
-cs:cs/n*100,fts:fts/n*100,over:over/n*100};}
+return{games:games.length,form:form.slice(0,10).reverse().join(' ')||'-',
+gf:gf/n,ga:ga/n,ppg:(w*3+d)/n,cs:cs/n*100,fts:fts/n*100,over:over/n*100};}
+
+function leagueAverages(){
+let finished=allMatches.filter(m=>m.status=='FINISHED');
+if(!finished.length)return{home:1.55,away:1.25};
+let hg=0,ag=0;
+finished.forEach(m=>{hg+=m.score.fullTime.home;ag+=m.score.fullTime.away;});
+return{home:hg/finished.length,away:ag/finished.length};}
 
 function pois(k,l){let f=1;for(let i=2;i<=k;i++)f*=i;return Math.exp(-l)*Math.pow(l,k)/f;}
+
+function calculateRealisticProbabilities(homeStats,awayStats,leagueAvg){
+const homeAttack=homeStats.homeGoalsScoredAvg/leagueAvg.home;
+const homeDefense=homeStats.homeGoalsConcededAvg/leagueAvg.away;
+const awayAttack=awayStats.awayGoalsScoredAvg/leagueAvg.away;
+const awayDefense=awayStats.awayGoalsConcededAvg/leagueAvg.home;
+const ppgDiff=homeStats.ppg-awayStats.ppg;
+const homeQualityBoost=clamp(1+(ppgDiff*0.20),0.7,1.4);
+const awayQualityBoost=clamp(1-(ppgDiff*0.20),0.7,1.4);
+const homeLambda=clamp(homeAttack*awayDefense*leagueAvg.home*homeQualityBoost,0.2,3.8);
+const awayLambda=clamp(awayAttack*homeDefense*leagueAvg.away*awayQualityBoost,0.2,3.8);
+let homeWin=0,draw=0,awayWin=0,over25=0,bestScore=[1,1],bestProb=0;
+for(let h=0;h<=6;h++)for(let a=0;a<=6;a++){
+const prob=pois(h,homeLambda)*pois(a,awayLambda);
+if(h>a)homeWin+=prob;else if(h===a)draw+=prob;else awayWin+=prob;
+if(h+a>2)over25+=prob;
+if(prob>bestProb){bestProb=prob;bestScore=[h,a];}}
+return{homeLambda,awayLambda,homeAttack,awayAttack,homeDefense,awayDefense,
+homeQualityBoost,awayQualityBoost,bestScore,
+home:homeWin*100,draw:draw*100,away:awayWin*100,over25:over25*100};}
+
 function oddsProb(h,a){
 let m=oddsData.find(x=>norm(x.home_team).includes(norm(h).split(' ')[0])&&norm(x.away_team).includes(norm(a).split(' ')[0]));
 if(!m)return null;
@@ -156,18 +167,18 @@ return{hp:hp/t*100,dp:dp/t*100,ap:ap/t*100,over:o/(o+u)*100};}
 
 function analyze(i){
 let m=fixtures[i],h=m.homeTeam,a=m.awayTeam;
-let hs=stats(h.id),as=stats(a.id),hHome=stats(h.id,'home'),aAway=stats(a.id,'away');
-let homeXG=Math.max(.2,((hs.gf+hHome.gf)/2+(as.ga+aAway.ga)/2)/2);
-let awayXG=Math.max(.2,((as.gf+aAway.gf)/2+(hs.ga+hHome.ga)/2)/2);
-let hp=0,dp=0,ap=0,overP=0,bestScore=[1,1],bestProb=0;
-for(let x=0;x<=6;x++)for(let y=0;y<=6;y++){
-let p=pois(x,homeXG)*pois(y,awayXG);
-if(x>y)hp+=p;else if(x==y)dp+=p;else ap+=p;
-if(x+y>2)overP+=p;
-if(p>bestProb){bestProb=p;bestScore=[x,y];}}
-hp*=100;dp*=100;ap*=100;overP*=100;
+let hs=stats(h.id,null,10),as=stats(a.id,null,10);
+let hHome=stats(h.id,'home'),aAway=stats(a.id,'away');
+let hSeason=stats(h.id),aSeason=stats(a.id);
+let leagueAvg=leagueAverages();
+let model=calculateRealisticProbabilities(
+{homeGoalsScoredAvg:hHome.games?hHome.gf:hs.gf,homeGoalsConcededAvg:hHome.games?hHome.ga:hs.ga,ppg:hSeason.ppg},
+{awayGoalsScoredAvg:aAway.games?aAway.gf:as.gf,awayGoalsConcededAvg:aAway.games?aAway.ga:as.ga,ppg:aSeason.ppg},
+leagueAvg);
+let homeXG=model.homeLambda,awayXG=model.awayLambda;
+let hp=model.home,dp=model.draw,ap=model.away,overP=model.over25,bestScore=model.bestScore;
 let op=oddsProb(h.name,a.name);
-if(op){hp=(hp+op.hp)/2;dp=(dp+op.dp)/2;ap=(ap+op.ap)/2;overP=(overP+op.over)/2;}
+if(op){hp=hp*0.4+op.hp*0.6;dp=dp*0.4+op.dp*0.6;ap=ap*0.4+op.ap*0.6;overP=overP*0.4+op.over*0.6;}
 
 let homeSOT=+(homeXG*2.7+1.2).toFixed(1),awaySOT=+(awayXG*2.7+1).toFixed(1);
 let tempo=(homeSOT+awaySOT)/9;
@@ -176,7 +187,7 @@ let awayCorners=+(2.8+awayXG*1.7+tempo*.8).toFixed(1);
 let comp=1-Math.abs(hp-ap)/100;
 let homeCards=+(1.5+comp*1.1).toFixed(1),awayCards=+(1.7+comp*1.2).toFixed(1);
 let totalSOT=homeSOT+awaySOT,totalCorners=homeCorners+awayCorners,totalCards=homeCards+awayCards;
-function lineScore(total,line,step){return Math.round(Math.min(88,Math.max(45,50+(total-line)*step)));}
+function lineScore(total,line,step){return Math.round(clamp(50+(total-line)*step,45,88));}
 
 let markets=[
 {name:h.name+' Win',score:Math.round(hp)},
@@ -193,32 +204,35 @@ let markets=[
 {name:'Under 4.5 Cards',score:100-lineScore(totalCards,4.5,16)+50},
 {name:h.name+' Over 1.5 Team Goals',score:Math.round((1-pois(0,homeXG)-pois(1,homeXG))*100)},
 {name:a.name+' Over 1.5 Team Goals',score:Math.round((1-pois(0,awayXG)-pois(1,awayXG))*100)}];
-markets.forEach(x=>x.score=Math.max(5,Math.min(92,x.score)));
+markets.forEach(x=>x.score=clamp(x.score,5,92));
 markets.sort((x,y)=>y.score-x.score);
 let best=markets.find(x=>x.score>=62&&x.score<=88);
 let second=markets.find(x=>x!==best);
 
 let text=lang=='sw'
-?`Kwa jinsi ninavyoiona hii mechi ya ${h.name} dhidi ya ${a.name}, full-time naona ${bestScore[0]} kwa ${bestScore[1]}. Form ya ${h.name} ni ${hs.form}, wanafunga ${hs.gf.toFixed(2)} na kufungwa ${hs.ga.toFixed(2)} kwa mechi. ${a.name} form yao ni ${as.form}, wanafunga ${as.gf.toFixed(2)} na kufungwa ${as.ga.toFixed(2)}. Magoli yanayotarajiwa ni ${homeXG.toFixed(2)} dhidi ya ${awayXG.toFixed(2)}. Shots on target zinakadiria ${homeSOT} dhidi ya ${awaySOT}, kona ${homeCorners} dhidi ya ${awayCorners}, na kadi ${totalCards.toFixed(1)} kwa jumla. ${best?`Baada ya kulinganisha market zote, best market ni ${best.name}, confidence asilimia ${best.score}.`:'Hakuna market yenye uhakika wa kutosha, usibet hii mechi.'}`
-:`The way I see this match, ${h.name} against ${a.name}, full-time I see ${bestScore[0]} to ${bestScore[1]}. ${h.name} form is ${hs.form}, scoring ${hs.gf.toFixed(2)} and conceding ${hs.ga.toFixed(2)} per match. ${a.name} form is ${as.form}, scoring ${as.gf.toFixed(2)} and conceding ${as.ga.toFixed(2)}. Expected goals are ${homeXG.toFixed(2)} against ${awayXG.toFixed(2)}. Estimated shots on target are ${homeSOT} against ${awaySOT}, corners ${homeCorners} against ${awayCorners}, and total cards ${totalCards.toFixed(1)}. ${best?`After comparing every market, the best market is ${best.name}, with ${best.score} percent confidence.`:'No market is strong enough, do not bet this match.'}`;
+?`Kwa jinsi ninavyoiona hii mechi ya ${h.name} dhidi ya ${a.name}, full-time naona ${bestScore[0]} kwa ${bestScore[1]}. Nimetumia nguvu ya kila timu dhidi ya wastani wa ligi, mechi za nyumbani na ugenini tofauti, na ubora wa msimu mzima. ${h.name} wana pointi ${hSeason.ppg.toFixed(2)} kwa mechi, ${a.name} wana ${aSeason.ppg.toFixed(2)}. Magoli yanayotarajiwa ni ${homeXG.toFixed(2)} dhidi ya ${awayXG.toFixed(2)}. Uwezekano ni nyumbani asilimia ${hp.toFixed(0)}, sare ${dp.toFixed(0)}, ugenini ${ap.toFixed(0)}. ${best?`Best market ni ${best.name}, confidence asilimia ${best.score}.`:'Hakuna market yenye uhakika wa kutosha, usibet hii mechi.'}`
+:`The way I see this match, ${h.name} against ${a.name}, full-time I see ${bestScore[0]} to ${bestScore[1]}. I used league-adjusted strength, separate home and away form, and full-season quality. ${h.name} earn ${hSeason.ppg.toFixed(2)} points per match, ${a.name} earn ${aSeason.ppg.toFixed(2)}. Expected goals are ${homeXG.toFixed(2)} against ${awayXG.toFixed(2)}. Probabilities are home ${hp.toFixed(0)} percent, draw ${dp.toFixed(0)}, away ${ap.toFixed(0)}. ${best?`The best market is ${best.name}, with ${best.score} percent confidence.`:'No market is strong enough, do not bet this match.'}`;
 
 avatarText.innerText=text;
 result.innerHTML=`<h3>${h.name} vs ${a.name}</h3>
 <p><b>Full-Time Prediction:</b> ${bestScore[0]} - ${bestScore[1]}</p>
 <table>
 <tr><th>Deep Analysis</th><th>${h.name}</th><th>${a.name}</th></tr>
-<tr><td>Form</td><td>${hs.form}</td><td>${as.form}</td></tr>
-<tr><td>Points / mechi</td><td>${hs.ppg.toFixed(2)}</td><td>${as.ppg.toFixed(2)}</td></tr>
-<tr><td>Anafunga / mechi</td><td>${hs.gf.toFixed(2)}</td><td>${as.gf.toFixed(2)}</td></tr>
-<tr><td>Anafungwa / mechi</td><td>${hs.ga.toFixed(2)}</td><td>${as.ga.toFixed(2)}</td></tr>
+<tr><td>Form (10 za mwisho)</td><td>${hs.form}</td><td>${as.form}</td></tr>
+<tr><td>PPG msimu mzima</td><td>${hSeason.ppg.toFixed(2)}</td><td>${aSeason.ppg.toFixed(2)}</td></tr>
+<tr><td>Nyumbani: anafunga / anafungwa</td><td>${hHome.gf.toFixed(2)} / ${hHome.ga.toFixed(2)}</td><td>-</td></tr>
+<tr><td>Ugenini: anafunga / anafungwa</td><td>-</td><td>${aAway.gf.toFixed(2)} / ${aAway.ga.toFixed(2)}</td></tr>
+<tr><td>Attack Strength</td><td>${model.homeAttack.toFixed(2)}</td><td>${model.awayAttack.toFixed(2)}</td></tr>
+<tr><td>Defense Weakness</td><td>${model.homeDefense.toFixed(2)}</td><td>${model.awayDefense.toFixed(2)}</td></tr>
+<tr><td>Quality Factor (PPG)</td><td>${model.homeQualityBoost.toFixed(2)}</td><td>${model.awayQualityBoost.toFixed(2)}</td></tr>
 <tr><td>Clean Sheet</td><td>${hs.cs.toFixed(0)}%</td><td>${as.cs.toFixed(0)}%</td></tr>
-<tr><td>Imeshindwa kufunga</td><td>${hs.fts.toFixed(0)}%</td><td>${as.fts.toFixed(0)}%</td></tr>
 <tr><td>Over 2.5 mechi zake</td><td>${hs.over.toFixed(0)}%</td><td>${as.over.toFixed(0)}%</td></tr>
-<tr><td>xG</td><td>${homeXG.toFixed(2)}</td><td>${awayXG.toFixed(2)}</td></tr>
+<tr><td>Lambda (xG)</td><td>${homeXG.toFixed(2)}</td><td>${awayXG.toFixed(2)}</td></tr>
 <tr><td>Shots on Target (makadirio)</td><td>${homeSOT}</td><td>${awaySOT}</td></tr>
 <tr><td>Kona (makadirio)</td><td>${homeCorners}</td><td>${awayCorners}</td></tr>
 <tr><td>Kadi (makadirio)</td><td>${homeCards}</td><td>${awayCards}</td></tr>
 </table>
+<p>Wastani wa ligi: nyumbani <b>${leagueAvg.home.toFixed(2)}</b> | ugenini <b>${leagueAvg.away.toFixed(2)}</b></p>
 <p>Nyumbani <b>${hp.toFixed(0)}%</b> | Sare <b>${dp.toFixed(0)}%</b> | Ugenini <b>${ap.toFixed(0)}%</b> | Over 2.5 <b>${overP.toFixed(0)}%</b></p>
 <div class="${best?'best':'nobet'}"><b>Best Market:</b> ${best?best.name:'Hakuna bet salama'}
 ${best?`<br><b>Confidence:</b> ${best.score}%`:''}
