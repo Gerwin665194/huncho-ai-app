@@ -10,21 +10,29 @@ input,select{width:100%;box-sizing:border-box}
 .match{display:block;width:100%;text-align:left;background:#121c30;margin:8px 0}
 .match small{color:#94a3b8}
 .card{background:#121c30;padding:20px;border-radius:16px;margin-top:16px;text-align:center}
-.avatar{width:170px;margin:auto}
-.head{width:105px;height:115px;background:#8d5524;border-radius:50%;margin:auto;position:relative}
-.talking .head{animation:bob .45s infinite alternate}
+.avatar{width:190px;margin:auto;position:relative}
+.hair{width:150px;height:190px;background:#160b06;border-radius:80px 80px 45px 45px;margin:auto;position:relative}
+.head{width:105px;height:118px;background:#a0662c;border-radius:50%;margin:auto;position:relative;top:18px;z-index:2}
+.talking .hair{animation:bob .45s infinite alternate}
 @keyframes bob{from{transform:rotate(-2deg)}to{transform:rotate(2deg) translateY(4px)}}
-.eye{width:11px;height:11px;background:#111;border-radius:50%;position:absolute;top:45px;animation:blink 3s infinite}
-.eye.l{left:28px}.eye.r{right:28px}
+.eye{width:13px;height:15px;background:#111;border-radius:50%;position:absolute;top:48px;animation:blink 3s infinite}
+.eye:before{content:'';position:absolute;top:-7px;left:-2px;width:17px;height:8px;border-top:4px solid #111;border-radius:50%}
+.eye.l{left:27px}.eye.r{right:27px}
 @keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
-.mouth{width:34px;height:8px;background:#5b2113;border-radius:50%;position:absolute;left:36px;bottom:24px}
+.brow{width:22px;height:5px;background:#160b06;border-radius:10px;position:absolute;top:36px}
+.brow.l{left:23px;transform:rotate(-8deg)}.brow.r{right:23px;transform:rotate(8deg)}
+.cheek{width:22px;height:13px;background:#e88ca0;opacity:.55;border-radius:50%;position:absolute;top:72px}
+.cheek.l{left:12px}.cheek.r{right:12px}
+.mouth{width:38px;height:16px;background:#c2183f;border-radius:0 0 40px 40px;position:absolute;left:34px;bottom:20px}
 .talking .mouth{animation:talk .18s infinite alternate}
-@keyframes talk{from{height:4px}to{height:20px}}
-.body{width:145px;height:85px;background:#111827;border-radius:45px 45px 0 0;margin:-5px auto 0;position:relative}
-.shirt{width:42px;height:70px;background:#fff;margin:auto;clip-path:polygon(0 0,100% 0,50% 100%)}
-.arm{width:24px;height:85px;background:#111827;border-radius:20px;position:absolute;top:8px;right:-18px;transform-origin:top}
+@keyframes talk{from{height:7px}to{height:24px}}
+.earring{width:11px;height:11px;background:gold;border-radius:50%;position:absolute;top:82px;z-index:3}
+.earring.l{left:14px}.earring.r{right:14px}
+.body{width:150px;height:105px;background:linear-gradient(#e11d63,#7e1038);clip-path:polygon(32% 0,68% 0,100% 100%,0 100%);margin:-28px auto 0;position:relative}
+.necklace{width:52px;height:30px;border:5px solid gold;border-top:0;border-radius:0 0 50px 50px;margin:auto}
+.arm{width:22px;height:92px;background:#a0662c;border-radius:20px;position:absolute;top:12px;right:2px;transform-origin:top;transform:rotate(-18deg)}
 .talking .arm{animation:wave .6s infinite alternate}
-@keyframes wave{from{transform:rotate(8deg)}to{transform:rotate(-28deg)}}
+@keyframes wave{from{transform:rotate(-8deg)}to{transform:rotate(-42deg)}}
 #result{background:#0b1220;padding:16px;border-radius:12px;margin-top:15px;text-align:left}
 table{width:100%;border-collapse:collapse;margin:12px 0}
 td,th{padding:9px;border-bottom:1px solid #26334d;text-align:center}
@@ -61,8 +69,16 @@ td:first-child{text-align:left;color:#cbd5e1}
 
 <div class="card">
 <div class="avatar" id="avatar">
-<div class="head"><div class="eye l"></div><div class="eye r"></div><div class="mouth"></div></div>
-<div class="body"><div class="shirt"></div><div class="arm"></div></div>
+<div class="hair">
+<div class="head">
+<div class="brow l"></div><div class="brow r"></div>
+<div class="eye l"></div><div class="eye r"></div>
+<div class="cheek l"></div><div class="cheek r"></div>
+<div class="mouth"></div>
+</div>
+<div class="earring l"></div><div class="earring r"></div>
+</div>
+<div class="body"><div class="necklace"></div><div class="arm"></div></div>
 </div>
 <p id="avatarText">Chagua siku, pakia mechi, kisha gusa mechi niichambue deep.</p>
 <div id="result"></div>
@@ -90,7 +106,7 @@ matches.innerHTML='Inapakia mechi za siku uliyochagua...';
 let [code,sport]=league.value.split('|');
 try{
 let target=`https://api.football-data.org/v4/competitions/${code}/matches`;
-let r=await fetch('https://corsproxy.io/?url='+encodeURIComponent(target),{headers:{'X-Auth-Token':fd}});
+let r=await fetch('https://huncho-football.gerwinjudas03.workers.dev/?url='+encodeURIComponent(target),{headers:{'X-Auth-Token':fd}});
 if(!r.ok)throw new Error('Football-data '+r.status);
 allMatches=(await r.json()).matches||[];
 try{
