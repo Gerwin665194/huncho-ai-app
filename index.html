@@ -101,8 +101,8 @@ button.secondary{padding:8px 12px;background:#334155;color:var(--text);border:0;
 <input type="date" id="autoDate">
 <button class="primary" onclick="generateAutoSlips()">Generate Betslips 3</button>
 <p class="note">Safe, Team Goals na Value. Inachambua Premier League, La Liga, Serie A, Bundesliga na Ligue 1.</p>
-<button class="primary" style="background:#0ea5e9;color:#fff" onclick="generateMixedSlip()">Generate Mixed Leagues Slip</button>
-<p class="note">Inachambua ligi 10 na kuchagua pick bora kutoka kila ligi.</p>
+<button class="primary" style="background:#0ea5e9;color:#fff" onclick="generateMixedSlip()">Generate Mixed Leagues Slips 2</button>
+<p class="note">Inachambua ligi 10 na kutengeneza slips 2, kila moja pick 5 kutoka ligi tofauti.</p>
 </div>
 <div id="autoResults"></div>
 <div id="mixedResults"></div>
@@ -444,10 +444,11 @@ if(!apiKey.value.trim())return alert('Weka API token kwanza kwenye Live API');
 localStorage.setItem('fdToken',apiKey.value.trim());
 mixedResults.innerHTML='<div class="card">Inachambua ligi 10 za '+autoDate.value+'...</div>';
 try{
-var pool=await collectPool(['PL','ELC','PD','SA','BL1','FL1','DED','PPL','CL','BSA'],65);
+var pool=await collectPool(['PL','ELC','PD','SA','BL1','FL1','DED','PPL','CL','BSA'],62);
 if(!pool.length){mixedResults.innerHTML='<div class="card">Hakuna mechi zenye market salama siku hii.</div>';return;}
 pool.sort(function(a,b){return b.score-a.score});
-var usedMatch={},usedLeague={},picks=[];
+function buildMixed(usedMatch){
+var usedLeague={},picks=[];
 pool.forEach(function(p){
 if(picks.length>=5)return;
 if(usedMatch[p.match]||usedLeague[p.league])return;
@@ -456,11 +457,18 @@ if(picks.length<5){
 pool.forEach(function(p){
 if(picks.length>=5||usedMatch[p.match])return;
 usedMatch[p.match]=1;picks.push(p);});}
-mixedResults.innerHTML=slipHtml('Mixed Leagues Slip',picks,3);
+return picks;}
+var used={};
+var picks1=buildMixed(used);
+var picks2=buildMixed(used);
+mixedResults.innerHTML=
+(picks1.length?slipHtml('Mixed Leagues Slip 1',picks1,3):'')+
+(picks2.length?slipHtml('Mixed Leagues Slip 2',picks2,4):
+'<div class="card">Mixed Slip 2: Hakuna pick za kutosha siku hii.</div>');
 }catch(err){
 mixedResults.innerHTML='<div class="card"><p style="color:var(--danger)">Error: '+err.message+'</p></div>';}}
 function addAutoSlip(i){
-var titles=['Slip 1: Safe','Slip 2: Team Goals','Slip 3: Value','Mixed Leagues Slip'];
+var titles=['Slip 1: Safe','Slip 2: Team Goals','Slip 3: Value','Mixed Leagues Slip 1','Mixed Leagues Slip 2'];
 var picks=window['autoSlip'+i]||[];
 if(!picks.length)return;
 var total=picks.reduce(function(a,p){return a*p.odds},1);
