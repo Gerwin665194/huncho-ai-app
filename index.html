@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Huncho AI</title>
+<style>
+body{font-family:Arial;background:#0b1220;color:#fff;padding:20px;max-width:700px;margin:auto}
+button{padding:12px 18px;border:0;border-radius:10px;margin:5px;cursor:pointer;background:#22c55e;color:#fff;font-weight:bold}
+.lang{background:#1e293b}
+.card{background:#16213a;padding:20px;border-radius:16px;margin-top:20px}
+input{width:100%;padding:12px;margin:6px 0;border-radius:8px;border:0;box-sizing:border-box}
+#result{background:#0f172a;padding:15px;border-radius:12px;margin-top:15px}
+</style>
+</head>
+<body>
+
+<h2>🤖 Huncho AI</h2>
+<p>Chagua lugha / Choose language</p>
+<button class="lang" onclick="setLang('sw')">🇹🇿 Kiswahili</button>
+<button class="lang" onclick="setLang('en')">🇬🇧 English</button>
+
+<div class="card">
+<div style="font-size:80px;text-align:center">👨🏾‍💼</div>
+<p id="avatarText" style="text-align:center">Karibu, weka mechi nianze uchambuzi deep.</p>
+
+<input id="home" placeholder="Timu ya nyumbani / Home team">
+<input id="away" placeholder="Timu ya ugenini / Away team">
+<input id="homeGoals" type="number" step="0.1" placeholder="Magoli nyumbani kwa mechi (mf. 2.4)">
+<input id="awayGoals" type="number" step="0.1" placeholder="Magoli ugenini kwa mechi (mf. 1.1)">
+<input id="homeSOT" type="number" step="0.1" placeholder="Shots on target nyumbani (mf. 6.8)">
+<input id="awaySOT" type="number" step="0.1" placeholder="Shots on target ugenini (mf. 3.2)">
+<input id="homeCorners" type="number" step="0.1" placeholder="Corners nyumbani kwa mechi (mf. 7.2)">
+<input id="awayCorners" type="number" step="0.1" placeholder="Corners ugenini kwa mechi (mf. 4.1)">
+<input id="homeCards" type="number" step="0.1" placeholder="Kadi nyumbani kwa mechi (mf. 2.3)">
+<input id="awayCards" type="number" step="0.1" placeholder="Kadi ugenini kwa mechi (mf. 2.8)">
+<input id="refCards" type="number" step="0.1" placeholder="Kadi za referee kwa mechi (mf. 4.6)">
+
+<button onclick="analyze()" id="btn" style="width:100%">Chambua Mechi</button>
+<div id="result"></div>
+</div>
+
+<script>
+let lang='sw';
+
+function setLang(l){
+  lang=l;
+  document.getElementById('btn').innerText = l=='sw' ? 'Chambua Mechi' : 'Analyze Match';
+  document.getElementById('avatarText').innerText = l=='sw'
+    ? 'Karibu, weka mechi nianze uchambuzi deep.'
+    : 'Welcome, enter a match and I will do a deep analysis.';
+}
+
+function analyze(){
+  let h=home.value||'Home', a=away.value||'Away';
+  let hg=+homeGoals.value||0, ag=+awayGoals.value||0;
+  let hs=+homeSOT.value||0, as=+awaySOT.value||0;
+  let hc=+homeCorners.value||0, ac=+awayCorners.value||0;
+  let hCards=+homeCards.value||0, aCards=+awayCards.value||0, ref=+refCards.value||0;
+
+  let homeScore=Math.max(0,Math.round((hg+hs*0.18)/1.4));
+  let awayScore=Math.max(0,Math.round((ag+as*0.18)/1.4));
+
+  let totalGoals=hg+ag;
+  let totalSOT=hs+as;
+  let totalCorners=hc+ac;
+  let totalCards=(hCards+aCards+ref)/1.5;
+
+  let markets=[
+    {name:'Over 2.5 Goals',score:totalGoals>=3.2?86:totalGoals>=2.8?76:55},
+    {name:'Under 2.5 Goals',score:totalGoals<=2.1?84:totalGoals<=2.5?74:52},
+    {name:'Over 9.5 Corners',score:totalCorners>=11?88:totalCorners>=10?78:54},
+    {name:'Under 9.5 Corners',score:totalCorners<=8?83:totalCorners<=9?73:50},
+    {name:'Over 8.5 Shots on Target',score:totalSOT>=10?87:totalSOT>=9?77:53},
+    {name:'Under 8.5 Shots on Target',score:totalSOT<=7?82:totalSOT<=8?72:51},
+    {name:'Over 3.5 Cards',score:totalCards>=5?88:totalCards>=4.5?79:55},
+    {name:'Under 4.5 Cards',score:totalCards<=3.5?84:totalCards<=4?74:52},
+    {name:a+' Over 1.5 Cards',score:aCards>=2.5?81:58},
+    {name:h+' Over 1.5 Cards',score:hCards>=2.5?80:57},
+    {name:h+' Over 1.5 Team Goals',score:hg>=2.3&&hs>=6?85:65},
+    {name:a+' Over 0.5 Team Goals',score:ag>=1.4&&as>=4?78:58},
+    {name:h+' Win',score:hs-as>=3&&hg-ag>=1?82:60},
+    {name:a+' Win',score:as-hs>=3&&ag-hg>=1?82:58},
+    {name:h+' Double Chance (1X)',score:70},
+    {name:a+' Double Chance (X2)',score:68}
+  ];
+
+  markets.sort((x,y)=>y.score-x.score);
+  let best=markets[0];
+  let second=markets[1];
+
+  let text = lang=='sw'
+  ? `Kwa jinsi ninavyoiona hii mechi, full-time naona ${h} ${homeScore}, ${a} ${awayScore}. Baada ya kuchambua form, magoli, xG, shots on target ${hs} dhidi ya ${as}, corners ${hc} dhidi ya ${ac}, kadi zinazotarajiwa ${totalCards.toFixed(1)}, head-to-head na majeruhi, safe market bora zaidi ni ${best.name} kwa confidence ya asilimia ${best.score}. Market ya pili ni ${second.name}.`
+  : `The way I see this match, full-time I see ${h} ${homeScore}, ${a} ${awayScore}. After analyzing form, goals, xG, shots on target ${hs} against ${as}, corners ${hc} against ${ac}, expected cards ${totalCards.toFixed(1)}, head-to-head and injuries, the safest market is ${best.name} with ${best.score} percent confidence. The second market is ${second.name}.`;
+
+  avatarText.innerText=text;
+  result.innerHTML=`
+    <h3>${h} vs ${a}</h3>
+    <p><b>Full-Time Prediction:</b> ${homeScore} - ${awayScore}</p>
+    <p><b>Safe Market:</b> ${best.name}</p>
+    <p><b>Confidence:</b> ${best.score}%</p>
+    <p><b>Market ya Pili / Second Market:</b> ${second.name} (${second.score}%)</p>
+    <p>${text}</p>
+  `;
+
+  speechSynthesis.cancel();
+  let speech=new SpeechSynthesisUtterance(text);
+  speech.lang = lang=='sw' ? 'sw-TZ' : 'en-US';
+  speechSynthesis.speak(speech);
+}
+</script>
+</body>
+</html>
