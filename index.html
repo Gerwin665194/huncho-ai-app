@@ -31,6 +31,8 @@ button.secondary{padding:8px 12px;background:#334155;color:var(--text);border:0;
 <button class="tab-btn active" onclick="switchTab('analyzer',this)">Analyzer</button>
 <button class="tab-btn" onclick="switchTab('api',this)">Live API</button>
 <button class="tab-btn" onclick="switchTab('auto',this)">Auto Slips</button>
+<button class="tab-btn" onclick="switchTab('auto2',this)">Auto Slips 2</button>
+<button class="tab-btn" onclick="switchTab('monitor',this)">Monitor</button>
 <button class="tab-btn" onclick="switchTab('slip',this)">Slip & History</button>
 </div>
 
@@ -108,6 +110,36 @@ button.secondary{padding:8px 12px;background:#334155;color:var(--text);border:0;
 <div id="mixedResults"></div>
 </div>
 
+<div id="auto2" class="section">
+<div class="card">
+<label>Chagua siku</label>
+<input type="date" id="auto2Date">
+<button class="primary" onclick="generateRollover()">Generate Rollover 1.50</button>
+<p class="note">Lengo odds 1.50, inakubali 1.45 hadi 1.60. Inajitegemea kabisa, haiangalii Auto Slips ya kwanza.</p>
+<div id="rolloverState"></div>
+</div>
+<div id="rolloverResults"></div>
+<div class="card">
+<button class="primary" style="background:#0ea5e9;color:#fff" onclick="generateTwoPlus()">Generate 2+ Odds</button>
+<p class="note">Inatafuta picks 2 au 3 za uhakika kufikisha odds 2.00+. Inajitegemea kabisa.</p>
+</div>
+<div id="twoPlusResults"></div>
+</div>
+
+<div id="monitor" class="section">
+<div class="card">
+<h3>Monitor</h3>
+<button class="primary" onclick="runMonitor()">Analyse App</button>
+<div id="monitorResults" style="margin-top:12px"></div>
+</div>
+<div class="card">
+<h3>Monitor Chat</h3>
+<div id="chatBox" style="max-height:300px;overflow:auto;margin-bottom:10px"></div>
+<input id="chatInput" placeholder="Uliza: soko gani linafanya vizuri?">
+<button class="primary" onclick="askMonitor()">Tuma</button>
+</div>
+</div>
+
 <div id="slip" class="section">
 <div class="card">
 <div style="display:flex;justify-content:space-between;align-items:center"><h3>Manual Accumulator</h3><span class="badge" id="totalOddsBadge">Total Odds: 1.00</span></div>
@@ -134,7 +166,8 @@ function switchTab(id,btn){
 document.querySelectorAll('.section').forEach(function(s){s.classList.remove('active')});
 document.querySelectorAll('.tab-btn').forEach(function(b){b.classList.remove('active')});
 document.getElementById(id).classList.add('active');btn.classList.add('active');
-if(id==='slip'){renderSlip();if(apiKey.value.trim())checkHistoryResults(false);}}
+if(id==='slip'){renderSlip();if(apiKey.value.trim())checkHistoryResults(false);}
+if(id==='monitor')runMonitor();}
 function poisson(k,l){var f=1;for(var i=2;i<=k;i++)f*=i;return Math.pow(l,k)*Math.exp(-l)/f;}
 function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
 function sleep(ms){return new Promise(function(r){setTimeout(r,ms)});}
@@ -471,17 +504,17 @@ mixedResults.innerHTML=
 }catch(err){
 mixedResults.innerHTML='<div class="card"><p style="color:var(--danger)">Error: '+err.message+'</p></div>';}}
 function addAutoSlip(i){
-var titles=['Slip 1: Safe','Slip 2: Team Goals','Slip 3: Value','Mixed Leagues Slip 1','Mixed Leagues Slip 2'];
 var picks=window['autoSlip'+i]||[];
 if(!picks.length)return;
+var title=window['autoTitle'+i]||'Auto Slip';
 var total=picks.reduce(function(a,p){return a*p.odds},1);
 slipHistory.unshift({
-id:Date.now(),title:titles[i],date:picks[0].date,
+id:Date.now(),title:title,date:picks[0].date,
 items:picks.map(function(p){return{match:p.match,pick:p.pick+' ('+p.score.toFixed(0)+'%)',
 odds:p.odds,code:p.code,league:p.league,homeId:p.homeId,awayId:p.awayId,date:p.date};}),
 totalOdds:total.toFixed(2),status:'Pending'});
 localStorage.setItem('huncho_history',JSON.stringify(slipHistory));
-alert(titles[i]+' imehifadhiwa kwenye History.');}
+alert(title+' imehifadhiwa kwenye History.');}
 function shareText(title,date,items,totalOdds){
 var lines=['*'+title+'*','Tarehe: '+date,''];
 items.forEach(function(i,n){
@@ -503,5 +536,120 @@ function shareHistory(id){
 var s=slipHistory.filter(function(x){return x.id===id})[0];
 if(!s)return;
 shareText(s.title||'Manual Slip',s.date,s.items,s.totalOdds);}
+
+auto2Date.value=new Date().toISOString().slice(0,10);
+var rollover=JSON.parse(localStorage.getItem('huncho_rollover')||'{"day":1,"stake":10000}');
+function showRollover(){
+rolloverState.innerHTML='<p class="note">Rollover Day '+rollover.day+' / 5 • Stake: '+
+Math.round(rollover.stake).toLocaleString()+' • Ukishinda: '+
+Math.round(rollover.stake*1.5).toLocaleString()+'</p>'+
+'<button class="secondary" onclick="rolloverResult(true)">Nimeshinda</button> '+
+'<button class="danger-btn" onclick="rolloverResult(false)">Nimepoteza</button> '+
+'<button class="secondary" onclick="resetRollover()">Reset</button>';}
+function rolloverResult(won){
+if(won){rollover.stake*=1.5;rollover.day++;
+if(rollover.day>5){alert('Hongera! Umemaliza Day 5: '+Math.round(rollover.stake).toLocaleString());resetRollover();return;}}
+else{rollover={day:1,stake:10000};}
+localStorage.setItem('huncho_rollover',JSON.stringify(rollover));showRollover();}
+function resetRollover(){rollover={day:1,stake:10000};
+localStorage.setItem('huncho_rollover',JSON.stringify(rollover));showRollover();}
+showRollover();
+function bestCombo(pool,minOdds,maxOdds,maxPicks){
+pool=pool.slice().sort(function(a,b){return b.score-a.score}).slice(0,25);
+var best=null;
+function test(picks){
+var odds=picks.reduce(function(a,p){return a*p.odds},1);
+var prob=picks.reduce(function(a,p){return a*p.score/100},1);
+if(odds>=minOdds&&odds<=maxOdds&&(!best||prob>best.prob))
+best={picks:picks.slice(),odds:odds,prob:prob};}
+for(var i=0;i<pool.length;i++){
+test([pool[i]]);
+for(var j=i+1;j<pool.length;j++){
+if(pool[j].match===pool[i].match)continue;
+test([pool[i],pool[j]]);
+if(maxPicks>2)for(var k=j+1;k<pool.length;k++){
+if(pool[k].match===pool[i].match||pool[k].match===pool[j].match)continue;
+test([pool[i],pool[j],pool[k]]);}}}
+return best;}
+async function poolForAuto2(box){
+if(!apiKey.value.trim()){alert('Weka API token kwanza kwenye Live API');return null;}
+localStorage.setItem('fdToken',apiKey.value.trim());
+autoDate.value=auto2Date.value;
+box.innerHTML='<div class="card">Inachambua ligi 10...</div>';
+return collectPool(['PL','ELC','PD','SA','BL1','FL1','DED','PPL','CL','BSA'],65);}
+async function generateRollover(){
+try{
+var pool=await poolForAuto2(rolloverResults);if(!pool)return;
+var best=bestCombo(pool,1.45,1.60,3);
+rolloverResults.innerHTML=best?
+slipHtml('Rollover Day '+rollover.day+' ('+(best.prob*100).toFixed(0)+'% combined)',best.picks,5):
+'<div class="card"><b>No Rollover Today.</b> Hakuna picks za uhakika kufikisha 1.45-1.60.</div>';
+}catch(e){rolloverResults.innerHTML='<div class="card">Error: '+e.message+'</div>';}}
+async function generateTwoPlus(){
+try{
+var pool=await poolForAuto2(twoPlusResults);if(!pool)return;
+var best=bestCombo(pool.filter(function(p){return p.score>=68}),2.00,2.40,3);
+if(best&&best.picks.length<2)best=null;
+twoPlusResults.innerHTML=best?
+slipHtml('2+ Odds ('+(best.prob*100).toFixed(0)+'% combined)',best.picks,6):
+'<div class="card"><b>No 2+ Odds Today.</b> Hakuna picks za uhakika kufikisha 2.00+.</div>';
+}catch(e){twoPlusResults.innerHTML='<div class="card">Error: '+e.message+'</div>';}}
+function monitorData(){
+var done=slipHistory.filter(function(s){return s.status==='Won'||s.status==='Lost'});
+var won=done.filter(function(s){return s.status==='Won'}).length;
+var byTitle={},byCode={};
+done.forEach(function(s){
+var t=s.title||'Manual';
+byTitle[t]=byTitle[t]||{w:0,n:0};byTitle[t].n++;if(s.status==='Won')byTitle[t].w++;
+s.items.forEach(function(i){if(!i.code)return;
+byCode[i.code]=byCode[i.code]||{w:0,n:0};byCode[i.code].n++;
+if(s.status==='Won')byCode[i.code].w++;});});
+return{done:done,won:won,byTitle:byTitle,byCode:byCode};}
+function runMonitor(){
+var d=monitorData();
+if(!d.done.length){monitorResults.innerHTML=
+'<p>Bado hakuna slips zilizomalizika. Hifadhi slips, kisha bonyeza Check Results Automatic kwenye Slip & History. Monitor itaanza kukushauri baada ya slips 10 zilizomalizika.</p>';return;}
+var html='<div class="stat-row"><span>Slips zilizomalizika</span><strong>'+d.done.length+'</strong></div>'+
+'<div class="stat-row"><span>Win rate</span><span class="badge">'+
+(d.won/d.done.length*100).toFixed(0)+'% ('+d.won+'/'+d.done.length+')</span></div><h4>Kwa aina ya slip</h4>';
+Object.keys(d.byTitle).forEach(function(t){var x=d.byTitle[t];
+html+='<div class="stat-row"><span>'+t+'</span><strong>'+x.w+'/'+x.n+
+' ('+(x.w/x.n*100).toFixed(0)+'%)</strong></div>';});
+html+='<h4>Mapendekezo</h4>';
+var advice=[];
+Object.keys(d.byTitle).forEach(function(t){var x=d.byTitle[t];
+if(x.n>=5&&x.w/x.n<0.3)advice.push(t+' inashinda '+(x.w/x.n*100).toFixed(0)+
+'% tu. Punguza picks zake au isimamishe kwa muda.');
+if(x.n>=5&&x.w/x.n>=0.6)advice.push(t+' inafanya vizuri ('+
+(x.w/x.n*100).toFixed(0)+'%). Endelea nayo.');});
+if(d.done.length<10)advice.push('Data bado ni chache ('+d.done.length+
+'). Mapendekezo yatakuwa sahihi zaidi baada ya slips 20+.');
+if(!advice.length)advice.push('Hakuna tatizo kubwa lililoonekana bado. Endelea kukusanya data.');
+html+=advice.map(function(a){return '<p>• '+a+'</p>'}).join('');
+monitorResults.innerHTML=html;}
+function askMonitor(){
+var q=chatInput.value.trim();if(!q)return;
+var d=monitorData(),ans='';
+var low=q.toLowerCase();
+if(!d.done.length)ans='Bado sina data ya slips zilizomalizika. Hifadhi slips na ucheck results kwanza.';
+else if(low.indexOf('rollover')>=0){
+var r=Object.keys(d.byTitle).filter(function(t){return t.indexOf('Rollover')>=0});
+ans=r.length?'Rollover imeshinda '+r.map(function(t){
+return d.byTitle[t].w+'/'+d.byTitle[t].n}).join(', ')+'. Uko Day '+rollover.day+' sasa.':
+'Bado hujahifadhi Rollover slip iliyomalizika.';}
+else if(low.indexOf('soko')>=0||low.indexOf('pick')>=0){
+var codes=Object.keys(d.byCode).sort(function(a,b){
+return d.byCode[b].w/d.byCode[b].n-d.byCode[a].w/d.byCode[a].n});
+ans=codes.length?'Masoko kwa win rate: '+codes.map(function(c){
+return c+' '+d.byCode[c].w+'/'+d.byCode[c].n}).join(', ')+
+'. Kumbuka hii ni kwa slip nzima kushinda, si pick moja moja.':
+'Slips zako hazina code za masoko.';}
+else if(low.indexOf('potea')>=0||low.indexOf('kwa nini')>=0||low.indexOf('tatizo')>=0){
+ans='Win rate yako ni '+(d.won/d.done.length*100).toFixed(0)+'% kwenye slips '+
+d.done.length+'. Bonyeza Analyse App kuona aina ya slip inayokula pesa zaidi.';}
+else ans='Win rate yako ni '+(d.won/d.done.length*100).toFixed(0)+
+'% ('+d.won+'/'+d.done.length+'). Niulize kuhusu rollover, masoko, au kwa nini slips zinapotea.';
+chatBox.innerHTML+='<p><b>Wewe:</b> '+q+'</p><p><b>Monitor:</b> '+ans+'</p>';
+chatInput.value='';chatBox.scrollTop=chatBox.scrollHeight;}
 renderSlip();
 </script></body></html>
