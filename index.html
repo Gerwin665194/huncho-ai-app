@@ -633,7 +633,7 @@ return{done:done,won:won,byTitle:byTitle,byCode:byCode};}
 function runMonitor(){
 var d=monitorData();
 if(!d.done.length){monitorResults.innerHTML=
-'<p>Bado hakuna slips zilizomalizika. Hifadhi slips, kisha bonyeza Check Results Automatic. Monitor itaanza kukushauri baada ya slips 10.</p>';return;}
+'<p>Bado hakuna slips zilizomalizika. Hifadhi slips, kisha bonyeza Check Results Automatic.</p>';return;}
 var html='<div class="stat-row"><span>Slips zilizomalizika</span><strong>'+d.done.length+'</strong></div>'+
 '<div class="stat-row"><span>Win rate</span><span class="badge">'+
 (d.won/d.done.length*100).toFixed(0)+'% ('+d.won+'/'+d.done.length+')</span></div><h4>Kwa aina ya slip</h4>';
@@ -674,7 +674,8 @@ method:'POST',headers:{'Content-Type':'application/json'},
 body:JSON.stringify({contents:[{parts:[{text:context+'\n\nSwali: '+q}]}]})});
 var data=await res.json();
 var ans=data.candidates&&data.candidates[0].content.parts[0].text;
-document.getElementById('thinking').innerHTML='<b>Monitor:</b> '+(ans||'Sikupata jibu. Angalia key yako ni sahihi.');
+var err=data.error?data.error.message:'';
+document.getElementById('thinking').innerHTML='<b>Monitor:</b> '+(ans||('Error ya Gemini: '+err));
 document.getElementById('thinking').id='';
 }catch(e){
 document.getElementById('thinking').innerHTML='<b>Monitor:</b> Error: '+e.message;
