@@ -67,6 +67,7 @@ button.secondary{padding:8px 12px;background:#334155;color:var(--text);border:0;
 <div class="stat-row"><span>1X2 Home / Draw / Away</span><span class="badge" id="ox2Output">-</span></div>
 <div class="stat-row"><span>Double Chance 1X / X2</span><span class="badge" id="dcOutput">-</span></div>
 <div class="stat-row"><span>Over 1.5 / Under 3.5</span><span class="badge" id="overOutput">-</span></div>
+<div class="stat-row"><span>Win to Nil Home / Away</span><span class="badge" id="wtnOutput">-</span></div>
 <div class="stat-row"><span>Top Exact Scoreline</span><strong id="exactScoreOutput">-</strong></div>
 <div id="bestBox"></div>
 <div style="margin-top:14px;display:flex;gap:8px">
@@ -115,7 +116,7 @@ button.secondary{padding:8px 12px;background:#334155;color:var(--text);border:0;
 <label>Chagua siku</label>
 <input type="date" id="auto2Date">
 <button class="primary" onclick="generateRollover()">Generate Rollover 1.50</button>
-<p class="note">Lengo odds 1.50, inakubali 1.45 hadi 1.60. Inajitegemea kabisa, haiangalii Auto Slips ya kwanza.</p>
+<p class="note">Lengo odds 1.50, inakubali 1.45 hadi 1.60. Picks za 80%+ tu, masoko safe tu.</p>
 <div id="rolloverState"></div>
 </div>
 <div id="rolloverResults"></div>
@@ -172,13 +173,15 @@ function poisson(k,l){var f=1;for(var i=2;i<=k;i++)f*=i;return Math.pow(l,k)*Mat
 function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
 function sleep(ms){return new Promise(function(r){setTimeout(r,ms)});}
 function probs(hl,al){
-var hw=0,dr=0,aw=0,o15=0,u25=0,u35=0,top={score:'0-0',prob:0};
+var hw=0,dr=0,aw=0,o15=0,u25=0,u35=0,u45=0,hwn=0,awn=0,top={score:'0-0',prob:0};
 for(var i=0;i<=7;i++)for(var j=0;j<=7;j++){
 var p=poisson(i,hl)*poisson(j,al);
 if(i>j)hw+=p;else if(i===j)dr+=p;else aw+=p;
-if(i+j>1)o15+=p;if(i+j<3)u25+=p;if(i+j<4)u35+=p;
+if(i+j>1)o15+=p;if(i+j<3)u25+=p;if(i+j<4)u35+=p;if(i+j<5)u45+=p;
+if(i>j&&j===0)hwn+=p;
+if(j>i&&i===0)awn+=p;
 if(p>top.prob)top={score:i+'-'+j,prob:p};}
-return{hw:hw,dr:dr,aw:aw,o15:o15,u25:u25,u35:u35,top:top};}
+return{hw:hw,dr:dr,aw:aw,o15:o15,u25:u25,u35:u35,u45:u45,hwn:hwn,awn:awn,top:top};}
 function calculatePoisson(){
 var hS=+homeScored.value,hC=+homeConceded.value,aS=+awayScored.value,aC=+awayConceded.value;
 var lH=+leagueHome.value||1.55,lA=+leagueAway.value||1.25;
@@ -195,6 +198,7 @@ xgOutput.textContent=hl.toFixed(2)+' - '+al.toFixed(2);
 ox2Output.textContent=(r.hw*100).toFixed(1)+'% / '+(r.dr*100).toFixed(1)+'% / '+(r.aw*100).toFixed(1)+'%';
 dcOutput.textContent=((r.hw+r.dr)*100).toFixed(1)+'% / '+((r.aw+r.dr)*100).toFixed(1)+'%';
 overOutput.textContent=(r.o15*100).toFixed(1)+'% / '+(r.u35*100).toFixed(1)+'%';
+wtnOutput.textContent=(r.hwn*100).toFixed(1)+'% / '+(r.awn*100).toFixed(1)+'%';
 exactScoreOutput.textContent=r.top.score+' ('+(r.top.prob*100).toFixed(1)+'%)';
 var markets=[
 {name:homeTeam.value+' Win',score:r.hw*100},
@@ -204,10 +208,15 @@ var markets=[
 {name:'Over 1.5 Goals',score:r.o15*100},
 {name:'Under 2.5 Goals',score:r.u25*100},
 {name:'Under 3.5 Goals',score:r.u35*100},
+{name:'Under 4.5 Goals',score:r.u45*100},
 {name:homeTeam.value+' Over 0.5 Team Goals',score:(1-poisson(0,hl))*100},
 {name:awayTeam.value+' Over 0.5 Team Goals',score:(1-poisson(0,al))*100},
 {name:homeTeam.value+' Over 1.5 Team Goals',score:(1-poisson(0,hl)-poisson(1,hl))*100},
-{name:awayTeam.value+' Over 1.5 Team Goals',score:(1-poisson(0,al)-poisson(1,al))*100}
+{name:awayTeam.value+' Over 1.5 Team Goals',score:(1-poisson(0,al)-poisson(1,al))*100},
+{name:homeTeam.value+' Win to Nil',score:r.hwn*100},
+{name:awayTeam.value+' Win to Nil',score:r.awn*100},
+{name:homeTeam.value+' Draw No Bet',score:(r.hw/(r.hw+r.aw))*100},
+{name:awayTeam.value+' Draw No Bet',score:(r.aw/(r.hw+r.aw))*100}
 ].sort(function(x,y){return y.score-x.score});
 pickSelect.innerHTML=markets.map(function(m){return '<option>'+m.name+' ('+m.score.toFixed(0)+'%)</option>'}).join('');
 var best=null;
@@ -264,8 +273,13 @@ if(code==='H15')return hg>1;
 if(code==='A15')return ag>1;
 if(code==='U35')return hg+ag<4;
 if(code==='U25')return hg+ag<3;
+if(code==='U45')return hg+ag<5;
 if(code==='HW')return hg>ag;
 if(code==='AW')return ag>hg;
+if(code==='HWN')return hg>ag&&ag===0;
+if(code==='AWN')return ag>hg&&hg===0;
+if(code==='HDNB')return hg>=ag;
+if(code==='ADNB')return ag>=hg;
 return null;}
 async function checkHistoryResults(showAlert){
 if(!apiKey.value.trim())return;
@@ -421,8 +435,13 @@ return{match:m.homeTeam.name+' vs '+m.awayTeam.name,markets:[
 {name:m.homeTeam.name+' Double Chance 1X',type:'safe',code:'1X',score:(r.hw+r.dr)*100},
 {name:m.awayTeam.name+' Double Chance X2',type:'safe',code:'X2',score:(r.aw+r.dr)*100},
 {name:'Over 1.5 Goals',type:'safe',code:'O15',score:r.o15*100},
-{name:m.homeTeam.name+' Over 0.5 Team Goals',type:'goals',code:'H05',score:(1-poisson(0,L.hl))*100},
-{name:m.awayTeam.name+' Over 0.5 Team Goals',type:'goals',code:'A05',score:(1-poisson(0,L.al))*100},
+{name:m.homeTeam.name+' Over 0.5 Team Goals',type:'safe',code:'H05',score:(1-poisson(0,L.hl))*100},
+{name:m.awayTeam.name+' Over 0.5 Team Goals',type:'safe',code:'A05',score:(1-poisson(0,L.al))*100},
+{name:m.homeTeam.name+' Win to Nil',type:'safe',code:'HWN',score:r.hwn*100},
+{name:m.awayTeam.name+' Win to Nil',type:'safe',code:'AWN',score:r.awn*100},
+{name:'Under 4.5 Goals',type:'safe',code:'U45',score:r.u45*100},
+{name:m.homeTeam.name+' Draw No Bet',type:'safe',code:'HDNB',score:(r.hw/(r.hw+r.aw))*100},
+{name:m.awayTeam.name+' Draw No Bet',type:'safe',code:'ADNB',score:(r.aw/(r.hw+r.aw))*100},
 {name:m.homeTeam.name+' Over 1.5 Team Goals',type:'goals',code:'H15',score:(1-poisson(0,L.hl)-poisson(1,L.hl))*100},
 {name:m.awayTeam.name+' Over 1.5 Team Goals',type:'goals',code:'A15',score:(1-poisson(0,L.al)-poisson(1,L.al))*100},
 {name:'Under 3.5 Goals',type:'goals',code:'U35',score:r.u35*100},
@@ -440,7 +459,7 @@ return m.utcDate.slice(0,10)===autoDate.value&&m.status!=='FINISHED';
 }).forEach(function(m){
 var r=matchMarkets(m,matches);
 if(r)r.markets.forEach(function(mk){
-if(mk.score>=minScore&&mk.score<=88)
+if(mk.score>=minScore&&mk.score<=92)
 pool.push({match:r.match,pick:mk.name,type:mk.type,code:mk.code,league:leagues[x],
 homeId:m.homeTeam.id,awayId:m.awayTeam.id,date:autoDate.value,
 score:mk.score,odds:+(100/mk.score).toFixed(2)});});});
@@ -576,14 +595,17 @@ if(!apiKey.value.trim()){alert('Weka API token kwanza kwenye Live API');return n
 localStorage.setItem('fdToken',apiKey.value.trim());
 autoDate.value=auto2Date.value;
 box.innerHTML='<div class="card">Inachambua ligi 10...</div>';
-return collectPool(['PL','ELC','PD','SA','BL1','FL1','DED','PPL','CL','BSA'],65);}
+return collectPool(['PL','ELC','PD','SA','BL1','FL1','DED','PPL','CL','BSA'],62);}
 async function generateRollover(){
 try{
 var pool=await poolForAuto2(rolloverResults);if(!pool)return;
-var best=bestCombo(pool,1.45,1.60,3);
+pool=pool.filter(function(p){
+return p.score>=80&&
+['1X','X2','O15','H05','A05','U35','U45','HWN','AWN','HDNB','ADNB'].indexOf(p.code)>=0;});
+var best=bestCombo(pool,1.45,1.60,2);
 rolloverResults.innerHTML=best?
 slipHtml('Rollover Day '+rollover.day+' ('+(best.prob*100).toFixed(0)+'% combined)',best.picks,5):
-'<div class="card"><b>No Rollover Today.</b> Hakuna picks za uhakika kufikisha 1.45-1.60.</div>';
+'<div class="card"><b>No Rollover Today.</b> Hakuna picks za uhakika wa kutosha leo. Kusubiri ni bora kuliko kulazimisha.</div>';
 }catch(e){rolloverResults.innerHTML='<div class="card">Error: '+e.message+'</div>';}}
 async function generateTwoPlus(){
 try{
