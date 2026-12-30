@@ -103,9 +103,9 @@ button.secondary{padding:8px 12px;background:#334155;color:var(--text);border:0;
 <label>Chagua siku</label>
 <input type="date" id="autoDate">
 <button class="primary" onclick="generateAutoSlips()">Generate Betslips 3</button>
-<p class="note">Safe, Team Goals na Value. Inachambua Premier League, La Liga, Serie A, Bundesliga na Ligue 1.</p>
+<p class="note">Safe, Team Goals na Value.</p>
 <button class="primary" style="background:#0ea5e9;color:#fff" onclick="generateMixedSlip()">Generate Mixed Leagues Slips 2</button>
-<p class="note">Inachambua ligi 10 na kutengeneza slips 2, kila moja pick 5 kutoka ligi tofauti.</p>
+<p class="note">Inachambua ligi 10 na kutengeneza slips 2, kila moja pick 5.</p>
 </div>
 <div id="autoResults"></div>
 <div id="mixedResults"></div>
@@ -122,7 +122,7 @@ button.secondary{padding:8px 12px;background:#334155;color:var(--text);border:0;
 <div id="rolloverResults"></div>
 <div class="card">
 <button class="primary" style="background:#0ea5e9;color:#fff" onclick="generateTwoPlus()">Generate 2+ Odds</button>
-<p class="note">Inatafuta picks 2 au 3 za uhakika kufikisha odds 2.00+. Inajitegemea kabisa.</p>
+<p class="note">Picks 2 au 3 za uhakika kufikisha odds 2.00+.</p>
 </div>
 <div id="twoPlusResults"></div>
 </div>
@@ -135,8 +135,11 @@ button.secondary{padding:8px 12px;background:#334155;color:var(--text);border:0;
 </div>
 <div class="card">
 <h3>Monitor Chat</h3>
-<div id="chatBox" style="max-height:300px;overflow:auto;margin-bottom:10px"></div>
-<input id="chatInput" placeholder="Uliza: soko gani linafanya vizuri?">
+<label>Gemini API Key</label>
+<input type="password" id="geminiKey" placeholder="Paste Gemini key hapa">
+<p class="note">Key inahifadhiwa kwenye simu yako tu, si kwenye GitHub.</p>
+<div id="chatBox" style="max-height:300px;overflow:auto;margin:10px 0"></div>
+<input id="chatInput" placeholder="Uliza swali lolote...">
 <button class="primary" onclick="askMonitor()">Tuma</button>
 </div>
 </div>
@@ -483,7 +486,7 @@ localStorage.setItem('fdToken',apiKey.value.trim());
 autoResults.innerHTML='<div class="card">Inachambua mechi za '+autoDate.value+'...</div>';
 try{
 var pool=await collectPool(['PL','PD','SA','BL1','FL1'],62);
-if(!pool.length){autoResults.innerHTML='<div class="card">Hakuna mechi zenye market salama siku hii. Jaribu siku nyingine.</div>';return;}
+if(!pool.length){autoResults.innerHTML='<div class="card">Hakuna mechi zenye market salama siku hii.</div>';return;}
 var slips=[{title:'Slip 1: Safe',type:'safe'},{title:'Slip 2: Team Goals',type:'goals'},{title:'Slip 3: Value',type:'value'}];
 autoResults.innerHTML=slips.map(function(slip,si){
 var used={},picks=pool.filter(function(p){return p.type===slip.type})
@@ -605,7 +608,7 @@ return p.score>=80&&
 var best=bestCombo(pool,1.45,1.60,2);
 rolloverResults.innerHTML=best?
 slipHtml('Rollover Day '+rollover.day+' ('+(best.prob*100).toFixed(0)+'% combined)',best.picks,5):
-'<div class="card"><b>No Rollover Today.</b> Hakuna picks za uhakika wa kutosha leo. Kusubiri ni bora kuliko kulazimisha.</div>';
+'<div class="card"><b>No Rollover Today.</b> Hakuna picks za uhakika wa kutosha leo.</div>';
 }catch(e){rolloverResults.innerHTML='<div class="card">Error: '+e.message+'</div>';}}
 async function generateTwoPlus(){
 try{
@@ -630,7 +633,7 @@ return{done:done,won:won,byTitle:byTitle,byCode:byCode};}
 function runMonitor(){
 var d=monitorData();
 if(!d.done.length){monitorResults.innerHTML=
-'<p>Bado hakuna slips zilizomalizika. Hifadhi slips, kisha bonyeza Check Results Automatic kwenye Slip & History. Monitor itaanza kukushauri baada ya slips 10 zilizomalizika.</p>';return;}
+'<p>Bado hakuna slips zilizomalizika. Hifadhi slips, kisha bonyeza Check Results Automatic. Monitor itaanza kukushauri baada ya slips 10.</p>';return;}
 var html='<div class="stat-row"><span>Slips zilizomalizika</span><strong>'+d.done.length+'</strong></div>'+
 '<div class="stat-row"><span>Win rate</span><span class="badge">'+
 (d.won/d.done.length*100).toFixed(0)+'% ('+d.won+'/'+d.done.length+')</span></div><h4>Kwa aina ya slip</h4>';
@@ -640,38 +643,42 @@ html+='<div class="stat-row"><span>'+t+'</span><strong>'+x.w+'/'+x.n+
 html+='<h4>Mapendekezo</h4>';
 var advice=[];
 Object.keys(d.byTitle).forEach(function(t){var x=d.byTitle[t];
-if(x.n>=5&&x.w/x.n<0.3)advice.push(t+' inashinda '+(x.w/x.n*100).toFixed(0)+
-'% tu. Punguza picks zake au isimamishe kwa muda.');
-if(x.n>=5&&x.w/x.n>=0.6)advice.push(t+' inafanya vizuri ('+
-(x.w/x.n*100).toFixed(0)+'%). Endelea nayo.');});
-if(d.done.length<10)advice.push('Data bado ni chache ('+d.done.length+
-'). Mapendekezo yatakuwa sahihi zaidi baada ya slips 20+.');
-if(!advice.length)advice.push('Hakuna tatizo kubwa lililoonekana bado. Endelea kukusanya data.');
+if(x.n>=5&&x.w/x.n<0.3)advice.push(t+' inashinda '+(x.w/x.n*100).toFixed(0)+'% tu. Punguza picks zake au isimamishe.');
+if(x.n>=5&&x.w/x.n>=0.6)advice.push(t+' inafanya vizuri ('+(x.w/x.n*100).toFixed(0)+'%). Endelea nayo.');});
+if(d.done.length<10)advice.push('Data bado ni chache ('+d.done.length+'). Mapendekezo yatakuwa sahihi zaidi baada ya slips 20+.');
+if(!advice.length)advice.push('Hakuna tatizo kubwa lililoonekana bado.');
 html+=advice.map(function(a){return '<p>• '+a+'</p>'}).join('');
 monitorResults.innerHTML=html;}
-function askMonitor(){
+geminiKey.value=localStorage.getItem('geminiKey')||'';
+async function askMonitor(){
 var q=chatInput.value.trim();if(!q)return;
-var d=monitorData(),ans='';
-var low=q.toLowerCase();
-if(!d.done.length)ans='Bado sina data ya slips zilizomalizika. Hifadhi slips na ucheck results kwanza.';
-else if(low.indexOf('rollover')>=0){
-var r=Object.keys(d.byTitle).filter(function(t){return t.indexOf('Rollover')>=0});
-ans=r.length?'Rollover imeshinda '+r.map(function(t){
-return d.byTitle[t].w+'/'+d.byTitle[t].n}).join(', ')+'. Uko Day '+rollover.day+' sasa.':
-'Bado hujahifadhi Rollover slip iliyomalizika.';}
-else if(low.indexOf('soko')>=0||low.indexOf('pick')>=0){
-var codes=Object.keys(d.byCode).sort(function(a,b){
-return d.byCode[b].w/d.byCode[b].n-d.byCode[a].w/d.byCode[a].n});
-ans=codes.length?'Masoko kwa win rate: '+codes.map(function(c){
-return c+' '+d.byCode[c].w+'/'+d.byCode[c].n}).join(', ')+
-'. Kumbuka hii ni kwa slip nzima kushinda, si pick moja moja.':
-'Slips zako hazina code za masoko.';}
-else if(low.indexOf('potea')>=0||low.indexOf('kwa nini')>=0||low.indexOf('tatizo')>=0){
-ans='Win rate yako ni '+(d.won/d.done.length*100).toFixed(0)+'% kwenye slips '+
-d.done.length+'. Bonyeza Analyse App kuona aina ya slip inayokula pesa zaidi.';}
-else ans='Win rate yako ni '+(d.won/d.done.length*100).toFixed(0)+
-'% ('+d.won+'/'+d.done.length+'). Niulize kuhusu rollover, masoko, au kwa nini slips zinapotea.';
-chatBox.innerHTML+='<p><b>Wewe:</b> '+q+'</p><p><b>Monitor:</b> '+ans+'</p>';
-chatInput.value='';chatBox.scrollTop=chatBox.scrollHeight;}
+var key=geminiKey.value.trim();
+if(!key)return alert('Weka Gemini API key kwanza, juu ya chat');
+localStorage.setItem('geminiKey',key);
+chatBox.innerHTML+='<p><b>Wewe:</b> '+q+'</p><p id="thinking"><b>Monitor:</b> Inafikiria...</p>';
+chatInput.value='';
+chatBox.scrollTop=chatBox.scrollHeight;
+var d=monitorData();
+var context='Wewe ni Monitor wa app ya Huncho Match Analyzer. '+
+'Jibu kwa Kiswahili rahisi, kwa ufupi, kama mshauri. '+
+'Data ya app: slips zilizomalizika '+d.done.length+
+', zilizoshinda '+d.won+
+', Rollover Day '+rollover.day+' stake '+Math.round(rollover.stake)+
+'. Historia ya slips za karibuni: '+JSON.stringify(slipHistory.slice(0,20))+
+'. Masoko safe ya mtumiaji: Team Over 0.5, Over 1.5, Win to Nil, Under 4.5, Double Chance, Draw No Bet. '+
+'App inatumia Poisson model, odds zake ni estimated si halisi za SportyBet. '+
+'Kama data ni chache, sema hivyo. Usibuni matokeo ya mechi usiyoyajua.';
+try{
+var res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key='+key,{
+method:'POST',headers:{'Content-Type':'application/json'},
+body:JSON.stringify({contents:[{parts:[{text:context+'\n\nSwali: '+q}]}]})});
+var data=await res.json();
+var ans=data.candidates&&data.candidates[0].content.parts[0].text;
+document.getElementById('thinking').innerHTML='<b>Monitor:</b> '+(ans||'Sikupata jibu. Angalia key yako ni sahihi.');
+document.getElementById('thinking').id='';
+}catch(e){
+document.getElementById('thinking').innerHTML='<b>Monitor:</b> Error: '+e.message;
+document.getElementById('thinking').id='';}
+chatBox.scrollTop=chatBox.scrollHeight;}
 renderSlip();
 </script></body></html>
